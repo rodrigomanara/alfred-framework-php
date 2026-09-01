@@ -1,0 +1,19 @@
+<?php
+
+namespace Albert\App\Commands;
+
+use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Output\OutputInterface;
+
+#[AsCommand(name: 'app:test', description: 'Description of the TestCommand command')]
+class TestCommand extends Command
+{
+    protected function execute(InputInterface $input, OutputInterface $output): int
+    {
+        $output->writeln('TestCommand ran.');
+
+        return Command::SUCCESS;
+    }
+}
