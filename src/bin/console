@@ -4,10 +4,36 @@
 use Albert\Core\Console\Commands\MakeControllerCommand;
 use Albert\Core\Console\Commands\RouteListCommand;
 use Symfony\Component\Console\Application;
+use  Albert\Core\Console\Commands\MakeConsoleCommand;
 
-$kernel = require __DIR__ . '/../bootstrap.php';
+require __DIR__ . '/../bootstrap-low-level.php';
 
-$app = new Application('Albert Framework', 'dev');
-$app->add(new MakeControllerCommand(__DIR__ . '/../../app/Http/Controllers'));
-$app->add(new RouteListCommand($kernel->router()));
-$app->run();
+try {
+    $app = new Application('Albert Framework', 'dev');
+    $app->add(new MakeControllerCommand(__DIR__ . '/../App/Http/Controllers'));
+    $app->add(new MakeConsoleCommand(__DIR__ . '/../App/Commands', $kernel)) ;
+    $app->add(new RouteListCommand($kernel->router()));
+
+    //find all commands on App
+    $filesCommand = glob(__DIR__ . '/../App/Commands/*.php');
+    $namespace = '\\Albert\\App\\Commands\\';
+
+    foreach ($filesCommand as $file) {
+        require_once $file;
+
+        $baseClassName = basename($file, '.php');
+        $fullClassName = $namespace . $baseClassName;
+        if (class_exists($fullClassName)) {
+
+            $reflection = new ReflectionClass($fullClassName);
+            if ($reflection->isInstantiable()) {
+                $app->add(new $fullClassName());
+            }
+        }
+
+    }
+
+    $app->run();
+}catch (\Exception $exception){
+    echo $exception->getMessage();
+}
