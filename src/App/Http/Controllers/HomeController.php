@@ -19,8 +19,9 @@ readonly class HomeController
 
     public function hello(Request $request): Response
     {
-        $name = $request->attributes->get('name', 'stranger');
+        $name = (string) $request->attributes->get('name', 'stranger');
+        $safe = htmlspecialchars($name, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8');
 
-        return new Response("Hello, {$name}!");
+        return new Response("Hello, {$safe}!", Response::HTTP_OK, ['Content-Type' => 'text/html; charset=UTF-8']);
     }
 }

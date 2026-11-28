@@ -75,7 +75,19 @@ class Kernel
         $response->send();
     }
 
+    /**
+     * Global middleware wraps routing itself, so it also runs for unmatched (404)
+     * requests: security headers, rate limiting / brute-force guards etc. must
+     * not be skippable by requesting a URL that has no route.
+     */
     private function dispatch(Request $request): Response
+    {
+        $routing = fn (Request $request): Response => $this->route($request);
+
+        return $this->runMiddleware($request, $this->middleware, $routing);
+    }
+
+    private function route(Request $request): Response
     {
         $route = $this->router->match($request);
 
@@ -85,10 +97,9 @@ class Kernel
 
         $request->attributes->add($route->parameters());
 
-        $middleware = array_merge($this->middleware, $route->middlewares());
         $destination = fn (Request $request): Response => $this->callAction($route->action(), $request);
 
-        return $this->runMiddleware($request, $middleware, $destination);
+        return $this->runMiddleware($request, $route->middlewares(), $destination);
     }
 
     private function runMiddleware(Request $request, array $middleware, Closure $destination): Response

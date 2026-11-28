@@ -3,3 +3,7 @@
 /src/storage/*.sqlite
 /.idea/
 /src/.phpunit.result.cache
+
+# graft's local graph cache — regenerable, not committed (run `graft build`).
+/graft/
+/src/logs/

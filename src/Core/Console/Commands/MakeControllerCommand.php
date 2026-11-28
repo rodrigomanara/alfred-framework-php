@@ -23,7 +23,18 @@ class MakeControllerCommand extends Command
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        $name = $input->getArgument('name');
+        $name = (string) $input->getArgument('name');
+
+        // The name becomes both a file path and PHP source: only allow a plain
+        // class name, which rules out "../" traversal and code injection.
+        if (!preg_match('/^[A-Z][A-Za-z0-9_]*$/D', $name)) {
+            $output->writeln(
+                "<error>Invalid controller name [$name]. Use a StudlyCase class name, e.g. PostController.</error>"
+            );
+
+            return Command::INVALID;
+        }
+
         $path = rtrim($this->controllersPath, '/') . '/' . $name . '.php';
 
         if (file_exists($path)) {
@@ -35,10 +46,10 @@ class MakeControllerCommand extends Command
         $stub = <<<PHP
         <?php
 
-        namespace App\\Http\\Controllers;
+        namespace Albert\\App\\Http\\Controllers;
 
-        use Symfony\\Component\\HttpFoundation\\Request;
-        use Symfony\\Component\\HttpFoundation\\Response;
+        use Albert\\Core\\Http\\Request;
+        use Albert\\Core\\Http\\Response;
 
         class {$name}
         {

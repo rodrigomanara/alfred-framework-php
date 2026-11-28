@@ -50,7 +50,10 @@ class Router
 
     public function match(Request $request): ?Route
     {
-        $method = $request->getMethod();
+        // getRealMethod(), not getMethod(): Symfony's getMethod() honours the
+        // X-HTTP-Method-Override header on any POST, letting a POST reach
+        // DELETE/PUT routes past method-based proxy/WAF/ACL rules.
+        $method = $request->getRealMethod();
         $path = $request->getPathInfo();
         $path = $path === '/' ? '/' : rtrim($path, '/');
 

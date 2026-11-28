@@ -16,6 +16,13 @@ RUN apt-get update && apt-get install -y \
     && docker-php-ext-install pdo_mysql gd zip \
     && rm -rf /var/lib/apt/lists/*
 
+# Production-safe PHP settings: no version banner, no error details in responses
+RUN { \
+      echo 'expose_php = Off'; \
+      echo 'display_errors = Off'; \
+      echo 'log_errors = On'; \
+    } > /usr/local/etc/php/conf.d/zz-security.ini
+
 # Download composer.phar directly
 RUN curl -sS https://getcomposer.org/composer.phar -o /usr/local/bin/composer && chmod +x /usr/local/bin/composer
 

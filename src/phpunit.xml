@@ -6,6 +6,10 @@
     <testsuites>
         <testsuite name="Albert Test Suite">
             <directory>tests</directory>
+            <exclude>tests/Security</exclude>
+        </testsuite>
+        <testsuite name="security">
+            <directory>tests/Security</directory>
         </testsuite>
     </testsuites>
 </phpunit>

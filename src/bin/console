@@ -5,13 +5,14 @@ use Albert\Core\Console\Commands\MakeControllerCommand;
 use Albert\Core\Console\Commands\RouteListCommand;
 use Symfony\Component\Console\Application;
 use  Albert\Core\Console\Commands\MakeConsoleCommand;
-
+/** @var \Albert\Core\Kernel $kernel */
+$kernel = null;
 require __DIR__ . '/../bootstrap-low-level.php';
 
 try {
     $app = new Application('Albert Framework', 'dev');
     $app->add(new MakeControllerCommand(__DIR__ . '/../App/Http/Controllers'));
-    $app->add(new MakeConsoleCommand(__DIR__ . '/../App/Commands', $kernel)) ;
+    $app->add(new MakeConsoleCommand(__DIR__ . '/../App/Commands')) ;
     $app->add(new RouteListCommand($kernel->router()));
 
     //find all commands on App

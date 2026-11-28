@@ -4,7 +4,7 @@ namespace Albert\Tests\Http;
 
 use Albert\Core\Http\Router;
 use PHPUnit\Framework\TestCase;
-use Symfony\Component\HttpFoundation\Request;
+use Albert\Core\Http\Request;
 
 class RouterTest extends TestCase
 {

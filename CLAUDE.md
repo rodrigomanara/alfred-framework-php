@@ -18,12 +18,15 @@ This is an early-stage PHP framework (Composer package `albert/framework`, worki
 
 - `Router.php` / `Route.php` — register routes with `get()/post()/put()/patch()/delete(uri, action, ?name)`; `{param}` URI segments become named capture groups exposed on `$request->attributes`. `Router::match()` returns the first `Route` whose method+path match, or `null` (→ 404 in the Kernel).
 - `MiddlewareInterface.php` — `handle(Request $request, Closure $next): Response`. The Kernel builds an onion-style pipeline from global middleware (`Kernel::pushMiddleware()`) plus any route-specific middleware (`Route::middleware()`); middleware can be passed as an instance or a container-resolvable class string.
-- `Middleware/AddHeaderMiddleware.php` — reference implementation (adds an `X-Powered-By` header).
+- `Middleware/AddHeaderMiddleware.php` — minimal reference implementation (not registered: it adds a fingerprinting `X-Powered-By` header).
+- `Middleware/SecurityHeadersMiddleware.php` — registered globally (outermost): CSP, `X-Frame-Options`, `nosniff`, `Referrer-Policy`, HSTS on HTTPS; strips `X-Powered-By`.
+- `Middleware/BruteForceMiddleware.php` — request-cadence guard built on `rmanara/brutalforce` (pinned to `dev-master` in `composer.lock`: the 2.0.1 Packagist release predates the store/lockout API). Registered globally with a loose policy; use `BruteForceMiddleware::forScope($store, 'login')` for strict per-route limits. Returns 429 + `Retry-After`, fails open if the store errors. State lives server-side in `Core/Security/BruteForce/DatabaseStateStore.php` (DBAL table `brutalforce_state`) — never use the library's `SessionStore`, which a bot bypasses by dropping cookies. Client IP comes from `Request::getClientIp()` (honours `TRUSTED_PROXIES` only), not the library's left-most-XFF `TrustedProxyResolver`.
+- Global middleware wraps routing, so it also runs for 404s; route middleware runs after matching. `Router::match()` uses `getRealMethod()` (no `X-HTTP-Method-Override`), regex-quotes literal route segments, and `rawurldecode`s parameters.
 
 ### Database (`src/Database/`)
 
 - `Connection.php` — builds a `Doctrine\DBAL\Connection` from env vars. Defaults to zero-config SQLite at `storage/database.sqlite` (relative to the app root) when `DB_CONNECTION` is unset; set `DB_CONNECTION`/`DB_DRIVER`/`DB_HOST`/`DB_PORT`/`DB_DATABASE`/`DB_USERNAME`/`DB_PASSWORD` for MySQL/Postgres/etc. **Important:** never default DB storage into a path that differs from an existing source namespace only by case (e.g. `database/` vs. `Database/`) — this repo is developed on a case-insensitive filesystem (macOS default) where the two would silently collide into one directory, corrupting or hiding files; that's why the storage default lives under `storage/`, not `database/`.
-- `Model.php` — minimal Active Record: `all()`, `find($id)`, `where($column, $value)`, `create($attributes)`, `save()`, `delete()`. Subclasses just set `protected static string $table`. No relationships, casting, or migrations — call `Model::setConnection()` once at bootstrap (done in `bootstrap.php`).
+- `Model.php` — minimal Active Record: `all()`, `find($id)`, `where($column, $value)`, `create($attributes)`, `save()`, `delete()`. Subclasses set `protected static string $table` and **must declare `$fillable`** (default `$guarded = ['*']` makes nothing mass-assignable; `create()` throws if no given key is fillable). `$hidden` columns are left out of `toArray()`/`json_encode()`. Table/column identifiers are whitelisted (`^[A-Za-z_][A-Za-z0-9_]*$`) and quoted — never concatenate identifiers into SQL yourself. No relationships, casting, or migrations — call `Model::setConnection()` once at bootstrap (done in `bootstrap.php`).
 
 ### View (`src/View/`)
 
@@ -46,7 +49,7 @@ This is an early-stage PHP framework (Composer package `albert/framework`, worki
 
 ### Wiring it together
 
-- `src/bootstrap.php` — loads `.env` (if present) via `vlucas/phpdotenv`, builds the `Kernel`, registers `View` (pointed at `app/resources/views`) and the DBAL `Connection` into the container, sets `Model::setConnection()`, registers `AddHeaderMiddleware` globally, and loads `app/routes/web.php` (a closure that receives the `Router` and registers routes) against `$kernel->router()`. Both `index.php` (HTTP) and `bin/console` (CLI) `require` this file to get a fully-wired `Kernel`.
+- `src/bootstrap.php` — loads `.env` (if present) via `vlucas/phpdotenv`, builds the `Kernel`, registers `View` (pointed at `app/resources/views`) and the DBAL `Connection` into the container, sets `Model::setConnection()`, registers `SecurityHeadersMiddleware` then `BruteForceMiddleware` globally (and `TRUSTED_PROXIES`), and loads `app/routes/web.php` (a closure that receives the `Router` and registers routes) against `$kernel->router()`. The wiring itself lives in `src/bootstrap-low-level.php` (also used by `bin/console`); `bootstrap.php` = that + `$kernel->run()`. The HTTP entry point is `src/public/index.php` — **the web root is `src/public/`, never `src/`** (otherwise `.env`, `vendor/`, the SQLite DB and source are downloadable). `.env` is loaded with `createUnsafeImmutable` so `getenv()` sees it.
 - `.env.example` — copy to `.env` to override defaults (`APP_DEBUG`, `DB_*`).
 
 ### Roadmap docs
@@ -66,7 +69,9 @@ All Composer commands run from `src/` (that's where `composer.json` lives, not t
 ```bash
 cd src
 composer install         # install dependencies (vendor/ is already populated in this checkout)
-composer test            # phpunit (config: phpunit.xml, tests in tests/)
+composer test            # phpunit, main suite (config: phpunit.xml, tests in tests/)
+composer test:security   # pen-test suite (tests/Security): every test asserts secure behaviour
+composer pentest         # black-box probe: bash tests/Security/pentest.sh [base_url], default http://localhost:8080
 composer analyse         # phpstan analyse (config: phpstan.neon, level 5)
 composer cs-check        # phpcs (config: phpcs.xml, PSR-12)
 composer cs-fix          # phpcbf
@@ -90,5 +95,5 @@ Note the PHP version mismatch: `composer.json` requires `php: ^8.3`, but the Doc
 For quick manual testing without the full Docker Compose stack, run a single container against the repo root (needed so `app/`, which `bootstrap.php` reaches via `../app` from `src/`, is visible alongside `src/`):
 
 ```bash
-docker run --rm -p 8000:8000 -v "$PWD:/repo" -w /repo/src php:8.4-cli php -S 0.0.0.0:8000 index.php
+docker run --rm -p 8000:8000 -v "$PWD:/repo" -w /repo/src php:8.4-cli php -S 0.0.0.0:8000 -t public public/index.php
 ```

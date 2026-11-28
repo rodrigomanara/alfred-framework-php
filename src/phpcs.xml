@@ -12,6 +12,6 @@
     <file>Database</file>
     <file>View</file>
     <file>Console</file>
-    <file>index.php</file>
+    <file>public/index.php</file>
     <file>bootstrap.php</file>
 </ruleset>

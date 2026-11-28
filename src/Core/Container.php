@@ -66,6 +66,9 @@ class Container implements ContainerInterface
         return $object;
     }
 
+    /**
+     * @throws \ReflectionException
+     */
     private function build(string $concrete): object
     {
         if (!class_exists($concrete)) {
