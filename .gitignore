@@ -1,6 +1,8 @@
 /src/vendor/
 /src/.env
 /src/storage/*.sqlite
+/src/storage/*.sqlite-wal
+/src/storage/*.sqlite-shm
 /.idea/
 /src/.phpunit.result.cache
 

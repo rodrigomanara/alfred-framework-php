@@ -2,11 +2,16 @@
 
 namespace Albert\Core;
 
+use Albert\Core\Http\Exception\HttpException;
+use Albert\Core\Http\Exception\ValidationException;
+use Albert\Core\Http\JsonResponse;
 use Albert\Core\Http\MiddlewareInterface;
 use Albert\Core\Http\Request;
 use Albert\Core\Http\Response;
 use Albert\Core\Http\Router;
 use Closure;
+use JsonSerializable;
+use Symfony\Component\HttpFoundation\Request as SymfonyRequest;
 use Throwable;
 
 class Kernel
@@ -60,7 +65,7 @@ class Kernel
             $response = $this->dispatch($request);
         } catch (Throwable $exception) {
             $this->events->dispatch('kernel.exception', $request, $exception);
-            $response = $this->renderException($exception);
+            $response = $this->renderException($request, $exception);
         }
 
         $this->events->dispatch('kernel.handled', $request, $response);
@@ -82,7 +87,17 @@ class Kernel
      */
     private function dispatch(Request $request): Response
     {
-        $routing = fn (Request $request): Response => $this->route($request);
+        // Exceptions from routing/route middleware/controllers are rendered here, inside
+        // the global middleware, so error responses still get security headers etc.
+        $routing = function (Request $request): Response {
+            try {
+                return $this->route($request);
+            } catch (Throwable $exception) {
+                $this->events->dispatch('kernel.exception', $request, $exception);
+
+                return $this->renderException($request, $exception);
+            }
+        };
 
         return $this->runMiddleware($request, $this->middleware, $routing);
     }
@@ -92,7 +107,19 @@ class Kernel
         $route = $this->router->match($request);
 
         if ($route === null) {
-            return new Response('Not Found', Response::HTTP_NOT_FOUND);
+            $allowed = $this->router->allowedMethods($request);
+
+            if ($allowed === []) {
+                return $this->error($request, Response::HTTP_NOT_FOUND, 'Not Found');
+            }
+
+            $allow = ['Allow' => implode(', ', [...$allowed, 'OPTIONS'])];
+
+            if ($request->getRealMethod() === 'OPTIONS') {
+                return new Response('', Response::HTTP_NO_CONTENT, $allow);
+            }
+
+            return $this->error($request, Response::HTTP_METHOD_NOT_ALLOWED, 'Method Not Allowed', $allow);
         }
 
         $request->attributes->add($route->parameters());
@@ -126,14 +153,53 @@ class Kernel
             $result = $action($request);
         }
 
-        return $result instanceof Response ? $result : new Response((string) $result);
+        return match (true) {
+            $result instanceof Response => $result,
+            // Arrays and JsonSerializable values (e.g. a Model) become JSON.
+            is_array($result), $result instanceof JsonSerializable => new JsonResponse($result),
+            $result === null => new Response('', Response::HTTP_NO_CONTENT),
+            default => new Response((string) $result),
+        };
     }
 
-    private function renderException(Throwable $exception): Response
+    private function renderException(Request $request, Throwable $exception): Response
     {
+        // HttpException messages are written for clients, so they're always shown.
+        if ($exception instanceof HttpException) {
+            $errors = $exception instanceof ValidationException ? $exception->errors() : [];
+
+            return $this->error(
+                $request,
+                $exception->getStatusCode(),
+                $exception->getMessage(),
+                $exception->getHeaders(),
+                $errors
+            );
+        }
+
         $debug = getenv('APP_DEBUG') === 'true';
         $message = $debug ? $exception->getMessage() : 'Internal Server Error';
 
-        return new Response($message, Response::HTTP_INTERNAL_SERVER_ERROR);
+        return $this->error($request, Response::HTTP_INTERNAL_SERVER_ERROR, $message);
+    }
+
+    /**
+     * Plain-text error, or a JsonResponse::error() body when the client/route wants JSON.
+     *
+     * @param array<string, string> $headers
+     * @param array<string, string[]> $errors
+     */
+    private function error(
+        SymfonyRequest $request,
+        int $status,
+        string $message,
+        array $headers = [],
+        array $errors = []
+    ): Response {
+        if ($request instanceof Request && $request->wantsJson()) {
+            return JsonResponse::error($status, $message, $errors, $headers);
+        }
+
+        return new Response($message, $status, $headers);
     }
 }

@@ -9,7 +9,10 @@ use Albert\Core\Kernel;
 use Albert\Core\Security\BruteForce\DatabaseStateStore;
 use BrutalForce\Cache\StateStoreInterface;
 use BrutalForce\Time\ClockInterface;
+use Doctrine\DBAL\Configuration;
 use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Logging\Middleware as LoggingMiddleware;
+use Psr\Log\AbstractLogger;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -219,5 +222,50 @@ class BruteForceTest extends TestCase
         } finally {
             ini_set('error_log', (string) $previous);
         }
+    }
+
+    public function test_each_request_writes_its_state_in_a_single_statement(): void
+    {
+        // The library calls set() 3-5 times per request; each used to be its own
+        // auto-committed write. Now they're buffered and flushed as one upsert.
+        $logger = new class extends AbstractLogger {
+            /** @var list<string> */
+            public array $sql = [];
+
+            public function log($level, \Stringable|string $message, array $context = []): void
+            {
+                if (isset($context['sql'])) {
+                    $this->sql[] = (string) $context['sql'];
+                }
+            }
+        };
+        $connection = DriverManager::getConnection(
+            ['driver' => 'pdo_sqlite', 'memory' => true],
+            (new Configuration())->setMiddlewares([new LoggingMiddleware($logger)])
+        );
+
+        for ($i = 0; $i < self::LIMIT + 2; $i++) {
+            $logger->sql = [];
+            $this->attempt($this->kernel(new DatabaseStateStore($connection)));
+            $writes = array_filter($logger->sql, fn (string $sql) => preg_match('/^\s*(INSERT|UPDATE|DELETE)/i', $sql) === 1);
+
+            $this->assertLessThanOrEqual(2, count($writes), "request $i wrote: " . implode(' | ', $writes));
+            $this->assertNotEmpty($writes, "request $i persisted no state");
+        }
+        $this->assertSame(429, $this->attempt($this->kernel(new DatabaseStateStore($connection))));
+    }
+
+    public function test_buffered_state_is_persisted_when_the_store_is_destroyed(): void
+    {
+        $connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+        $store = new DatabaseStateStore($connection);
+        $store->set('client', 'lock_until', 123);
+        $store->set('client', 'violations', 4);
+        $store->remove('client', 'violations');
+        unset($store); // no explicit flush(): the destructor is the safety net
+
+        $fresh = new DatabaseStateStore($connection);
+        $this->assertSame(123, $fresh->get('client', 'lock_until'));
+        $this->assertNull($fresh->get('client', 'violations'));
     }
 }

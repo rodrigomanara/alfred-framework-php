@@ -23,6 +23,16 @@ RUN { \
       echo 'log_errors = On'; \
     } > /usr/local/etc/php/conf.d/zz-security.ini
 
+# PHP-FPM pool size. The image default (pm.max_children = 5) caps the app at 5 concurrent
+# requests. These defaults apply when the image runs outside Compose; docker-compose.yml
+# sets the same values (overridable from the host).
+ENV FPM_MAX_CHILDREN=50 \
+    FPM_START_SERVERS=10 \
+    FPM_MIN_SPARE_SERVERS=5 \
+    FPM_MAX_SPARE_SERVERS=20 \
+    FPM_MAX_REQUESTS=1000
+COPY php-fpm-pool.conf /usr/local/etc/php-fpm.d/zz-albert-pool.conf
+
 # Download composer.phar directly
 RUN curl -sS https://getcomposer.org/composer.phar -o /usr/local/bin/composer && chmod +x /usr/local/bin/composer
 

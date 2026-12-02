@@ -118,7 +118,11 @@ class HttpSecurityTest extends TestCase
 
     public function test_get_cannot_reach_delete_route(): void
     {
-        $this->assertSame(404, $this->send(Request::create('/admin/wipe', 'GET'))->getStatusCode());
+        // The path exists for DELETE only, so GET gets 405 (with Allow) and never runs the action.
+        $response = $this->send(Request::create('/admin/wipe', 'GET'));
+
+        $this->assertSame(405, $response->getStatusCode());
+        $this->assertNotSame('WIPED', $response->getContent());
     }
 
     public function test_path_tricks_do_not_bypass_route_matching(): void

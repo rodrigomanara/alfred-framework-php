@@ -1,5 +1,6 @@
 <?php
 
+
 /**
  * HTTP front controller, and the ONLY file the web server may expose.
  * Everything else in src/ (.env, vendor/, logs, source) lives outside this directory.

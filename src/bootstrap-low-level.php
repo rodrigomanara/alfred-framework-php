@@ -8,10 +8,15 @@
 require __DIR__ . '/vendor/autoload.php';
 
 use Albert\Core\Database\Connection;
+use Albert\Core\Database\Migrations\Migrator;
 use Albert\Core\Database\Model;
+use Albert\Core\GraphQL\GraphQLServer;
+use Albert\Core\Http\Middleware\ApiMiddleware;
 use Albert\Core\Http\Middleware\BruteForceMiddleware;
+use Albert\Core\Http\Middleware\CorsMiddleware;
 use Albert\Core\Http\Middleware\SecurityHeadersMiddleware;
 use Albert\Core\Http\Request;
+use Albert\Core\Http\Router;
 use Albert\Core\Kernel;
 use Albert\Core\Security\BruteForce\DatabaseStateStore;
 use Albert\Core\View\View;
@@ -32,6 +37,15 @@ $container->instance(View::class, $view);
 $connection = Connection::fromEnv(__DIR__);
 $container->instance(\Doctrine\DBAL\Connection::class, $connection);
 Model::setConnection($connection);
+$container->singleton(Migrator::class, fn () => new Migrator($connection, __DIR__ . '/App/migrations'));
+
+// GraphQL: the schema file is only loaded when /api/graphql is actually hit.
+$container->singleton(GraphQLServer::class, fn () => new GraphQLServer(
+    require __DIR__ . '/App/graphql/schema.php',
+    getenv('APP_DEBUG') === 'true',
+    (int) (getenv('GRAPHQL_MAX_DEPTH') ?: 10),
+    (int) (getenv('GRAPHQL_MAX_COMPLEXITY') ?: 500),
+));
 
 // Only trust X-Forwarded-* from proxies you list (comma-separated IPs/CIDRs), e.g.
 // TRUSTED_PROXIES=10.0.0.0/8. Without this, getClientIp() is REMOTE_ADDR, and a
@@ -46,6 +60,10 @@ if (is_string($trustedProxies) && trim($trustedProxies) !== '') {
 
 // Middleware order: security headers outermost, so they're on 429s and 404s too.
 $kernel->pushMiddleware(new SecurityHeadersMiddleware());
+
+// CORS (CORS_* env vars, off unless CORS_ALLOWED_ORIGINS is set). Before the
+// brute-force guard so a 429 still carries CORS headers and is readable by the page.
+$kernel->pushMiddleware(CorsMiddleware::fromEnv());
 
 $bruteForceStore = new DatabaseStateStore($connection);
 $container->instance(DatabaseStateStore::class, $bruteForceStore);
@@ -62,3 +80,10 @@ if (getenv('BRUTALFORCE_ENABLED') !== 'false') {
 }
 
 (require __DIR__ . '/App/routes/web.php')($kernel->router());
+
+// REST API: every route in api.php lives under /api and gets JSON body parsing,
+// JSON error bodies and no-store caching (see ApiMiddleware).
+if (file_exists(__DIR__ . '/App/routes/api.php')) {
+    $apiRoutes = require __DIR__ . '/App/routes/api.php';
+    $kernel->router()->group('/api', fn (Router $router) => $apiRoutes($router), ApiMiddleware::class);
+}

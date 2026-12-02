@@ -1,10 +1,23 @@
 #!/usr/bin/env php
 <?php
 
+use Albert\Core\Console\Commands\MakeConsoleCommand;
 use Albert\Core\Console\Commands\MakeControllerCommand;
+use Albert\Core\Console\Commands\MakeCrudCommand;
+use Albert\Core\Console\Commands\MakeMiddlewareCommand;
+use Albert\Core\Console\Commands\MakeMigrationCommand;
+use Albert\Core\Console\Commands\MakeModelCommand;
+use Albert\Core\Console\Commands\MigrateCommand;
+use Albert\Core\Console\Commands\MigrateRollbackCommand;
+use Albert\Core\Console\Commands\MigrateStatusCommand;
 use Albert\Core\Console\Commands\RouteListCommand;
+use Albert\Core\Console\Commands\SetupCommand;
+use Albert\Core\Console\Commands\StaticBuildCommand;
+use Albert\Core\Console\Scaffold\Scaffolder;
+use Albert\Core\Database\Migrations\Migrator;
+use Albert\Core\View\StaticSiteBuilder;
+use Albert\Core\View\View;
 use Symfony\Component\Console\Application;
-use  Albert\Core\Console\Commands\MakeConsoleCommand;
 /** @var \Albert\Core\Kernel $kernel */
 $kernel = null;
 require __DIR__ . '/../bootstrap-low-level.php';
@@ -12,8 +25,28 @@ require __DIR__ . '/../bootstrap-low-level.php';
 try {
     $app = new Application('Albert Framework', 'dev');
     $app->add(new MakeControllerCommand(__DIR__ . '/../App/Http/Controllers'));
-    $app->add(new MakeConsoleCommand(__DIR__ . '/../App/Commands')) ;
+    $app->add(new MakeConsoleCommand(__DIR__ . '/../App/Commands'));
+
+    $scaffolder = new Scaffolder(__DIR__ . '/../App');
+    $app->add(new MakeModelCommand($scaffolder));
+    $app->add(new MakeMigrationCommand($scaffolder));
+    $app->add(new MakeMiddlewareCommand($scaffolder));
+    $app->add(new MakeCrudCommand($scaffolder));
+
+    $migrator = $kernel->container()->get(Migrator::class);
+    $app->add(new MigrateCommand($migrator));
+    $app->add(new MigrateRollbackCommand($migrator));
+    $app->add(new MigrateStatusCommand($migrator));
+    $app->add(new SetupCommand(dirname(__DIR__), $migrator));
     $app->add(new RouteListCommand($kernel->router()));
+    $app->add(new StaticBuildCommand(
+        new StaticSiteBuilder(
+            $kernel->container()->get(View::class)->environment(),
+            __DIR__ . '/../App/resources/views',
+            __DIR__ . '/../public'
+        ),
+        $kernel->router()
+    ));
 
     //find all commands on App
     $filesCommand = glob(__DIR__ . '/../App/Commands/*.php');
@@ -28,7 +61,9 @@ try {
 
             $reflection = new ReflectionClass($fullClassName);
             if ($reflection->isInstantiable()) {
-                $app->add(new $fullClassName());
+                // Through the container, so commands can type-hint services
+                // (e.g. Doctrine\DBAL\Connection) in their constructor.
+                $app->add($kernel->container()->get($fullClassName));
             }
         }
 

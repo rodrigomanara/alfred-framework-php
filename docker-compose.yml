@@ -18,5 +18,14 @@ services:
       dockerfile: ./Dockerfile-php
     volumes:
       - ./src:/var/www/html
+    # PHP-FPM pool size, read by docker/php-fpm-pool.conf. Override from the shell or a
+    # repo-root .env, e.g. `FPM_MAX_CHILDREN=80 docker compose up -d` (no rebuild needed).
+    # Keep these defaults in sync with the ENV defaults in docker/Dockerfile-php.
+    environment:
+      FPM_MAX_CHILDREN: ${FPM_MAX_CHILDREN:-50}
+      FPM_START_SERVERS: ${FPM_START_SERVERS:-10}
+      FPM_MIN_SPARE_SERVERS: ${FPM_MIN_SPARE_SERVERS:-5}
+      FPM_MAX_SPARE_SERVERS: ${FPM_MAX_SPARE_SERVERS:-20}
+      FPM_MAX_REQUESTS: ${FPM_MAX_REQUESTS:-1000}
     deploy:
       replicas: 1

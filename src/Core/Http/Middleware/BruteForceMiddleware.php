@@ -4,6 +4,7 @@ namespace Albert\Core\Http\Middleware;
 
 use Albert\Core\Http\MiddlewareInterface;
 use Albert\Core\Http\Response;
+use Albert\Core\Security\BruteForce\DatabaseStateStore;
 use Albert\Core\Security\BruteForce\FixedClientResolver;
 use BrutalForce\Cache\StateStoreInterface;
 use BrutalForce\Initiate;
@@ -57,6 +58,12 @@ class BruteForceMiddleware implements MiddlewareInterface
                 'clock' => $this->clock,
             ]);
             $decision = $guard->decision();
+
+            // Persist this request's state in one write, before the app runs: a
+            // lockout must be recorded even if the action is slow or crashes.
+            if ($this->store instanceof DatabaseStateStore) {
+                $this->store->flush();
+            }
         } catch (Throwable $e) {
             // Fail open: a broken state store must not take the whole site down.
             error_log('[BruteForceMiddleware] guard unavailable, allowing request: ' . $e->getMessage());

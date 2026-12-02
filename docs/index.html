@@ -522,6 +522,8 @@
         <ul>
           <li><a href="#architecture">Architecture</a></li>
           <li><a href="#routing">Routing</a></li>
+          <li><a href="#rest-api">REST API</a></li>
+          <li><a href="#graphql">GraphQL</a></li>
           <li><a href="#middleware">Middleware</a></li>
         </ul>
       </div>
@@ -531,6 +533,7 @@
           <li><a href="#container">Container (DI)</a></li>
           <li><a href="#events">Events</a></li>
           <li><a href="#database">Database &amp; models</a></li>
+          <li><a href="#migrations">Migrations</a></li>
           <li><a href="#views">Views (Twig)</a></li>
         </ul>
       </div>
@@ -549,7 +552,7 @@
     <div class="page-head">
       <span class="status-chip">pre-1.0 · core MVP</span>
       <h1>The Albert Framework Guide</h1>
-      <p class="lede">Albert (Composer package <code>albert/framework</code>, PSR-4 namespace <code>Albert\</code>) is a small PHP framework: a DI container, an event dispatcher, a router with a middleware pipeline, a minimal database layer, Twig views, and a CLI. This guide covers exactly what exists today and how the pieces fit together.</p>
+      <p class="lede">Albert (Composer package <code>albert/framework</code>, PSR-4 namespace <code>Albert\</code>) is a small PHP framework: a DI container, an event dispatcher, a router with a middleware pipeline, an Active Record ORM with relationships and migrations, REST and GraphQL APIs, Twig views, and a CLI with code generators. This guide covers exactly what exists today and how the pieces fit together.</p>
     </div>
 
     <section id="overview">
@@ -597,9 +600,12 @@ docker run --rm -p 8000:8000 -v "$PWD:/app" -w /app \
 ├── routes/web.php         <span class="cm">// route table, receives the Router</span>
 ├── Core/                  <span class="cm">// Container, EventListener, Kernel</span>
 ├── Http/                  <span class="cm">// Router, Route, MiddlewareInterface, Controllers/, Middleware/</span>
-├── Database/               <span class="cm">// Connection, Model</span>
+├── Database/               <span class="cm">// Connection, Model, QueryBuilder, Relations/, Migrations/</span>
+├── GraphQL/                <span class="cm">// GraphQLServer, GraphQLController</span>
 ├── View/                  <span class="cm">// View (Twig wrapper)</span>
-├── Console/Commands/       <span class="cm">// route:list, make:controller</span>
+├── Console/                <span class="cm">// Commands/ (migrate, make:*, …), Scaffold/ (generators)</span>
+├── App/migrations/         <span class="cm">// your migrations</span>
+├── App/graphql/schema.php  <span class="cm">// your GraphQL schema</span>
 ├── resources/views/        <span class="cm">// Twig templates</span>
 ├── storage/                <span class="cm">// default sqlite database lives here</span>
 └── tests/                 <span class="cm">// PHPUnit, mirrors the src/ tree</span></pre>
@@ -660,7 +666,36 @@ docker run --rm -p 8000:8000 -v "$PWD:/app" -w /app \
       </div>
 
       <p><code>get()</code>, <code>post()</code>, <code>put()</code>, <code>patch()</code>, and <code>delete()</code> all take a URI, an action (a <code>[ControllerClass::class, 'method']</code> pair or a closure), and an optional route name. Each returns the <code>Route</code>, so you can chain <code>-&gt;middleware()</code> straight off the registration.</p>
-      <p>A <code>{param}</code> segment becomes a named capture group — <code>/hello/{name}</code> matches <code>/hello/Ada</code> and exposes <code>name =&gt; 'Ada'</code> on <code>$request-&gt;attributes</code>. <code>Router::match()</code> returns the first route whose method and path both match, trailing slashes ignored; no match falls through to a plain 404 in the kernel.</p>
+      <p>A <code>{param}</code> segment becomes a named capture group — <code>/hello/{name}</code> matches <code>/hello/Ada</code> and exposes <code>name =&gt; 'Ada'</code> on <code>$request-&gt;attributes</code>. <code>Router::match()</code> returns the first route whose method and path both match, trailing slashes ignored; no match falls through to a 404 in the kernel — or a 405 with an <code>Allow</code> header when the path exists for other methods.</p>
+      <p><code>group($prefix, $callback, $middleware)</code> prefixes every route registered inside the callback and adds middleware to it; groups nest. Actions that return an array or a <code>JsonSerializable</code> are sent as JSON.</p>
+    </section>
+
+    <section id="rest-api">
+      <div class="eyebrow">05b — Request lifecycle</div>
+      <h2>REST API</h2>
+      <p>API routes live in <code>App/routes/api.php</code>; the bootstrap loads them inside <code>$router-&gt;group('/api', …, ApiMiddleware::class)</code>. <code>ApiMiddleware</code> requires JSON request bodies (415 otherwise, 400 if malformed), parses them into <code>$request-&gt;request</code>, makes every error a JSON body <code>{"error": {"status", "message", "errors"?}}</code>, and defaults responses to <code>Cache-Control: no-store</code>.</p>
+
+      <div class="code">
+        <div class="file">src/App/routes/api.php</div>
+        <pre><span class="kw">return</span> <span class="kw">function</span> (Router $router): void {
+    $router-&gt;resource(<span class="str">'/posts'</span>, PostController::class);
+};</pre>
+      </div>
+
+      <p><code>resource()</code> registers <code>GET /posts</code> (index), <code>POST /posts</code> (store), <code>GET /posts/{id}</code> (show), <code>PUT|PATCH /posts/{id}</code> (update) and <code>DELETE /posts/{id}</code> (destroy); pass <code>['index', 'show']</code> as the third argument for a subset. Controllers use <code>Validator::validate()</code> (returns only validated keys, throws a 422 <code>ValidationException</code>), <code>JsonResponse</code> / <code>JsonResponse::created()</code> / <code>JsonResponse::noContent()</code>, <code>HttpException</code> for client-facing errors, and <code>Model::paginate()</code>. A complete example is <code>App/Http/Controllers/Api/PostController.php</code> (create its table with <code>bin/console migrate</code>). Generate a whole resource with <code>make:crud Name --fields=…</code>, or a bare controller with <code>make:controller Name --api</code>. <code>Model::findOrFail()</code> throws a <code>ModelNotFoundException</code>, which is an <code>HttpException</code>, so a missing row becomes a JSON 404 with no extra code.</p>
+      <p><strong>CORS.</strong> Set <code>CORS_ALLOWED_ORIGINS</code> (exact origins, <code>https://*.example.com</code> patterns, or <code>*</code>) to let browser apps on other origins call the API. The global <code>CorsMiddleware</code> only acts on <code>CORS_PATHS</code> (default <code>/api</code>, <code>/api/*</code>), answers preflights itself with a 204, adds <code>Access-Control-Allow-Origin</code> and <code>Vary: Origin</code> to every response there (including errors and 429s), and sends nothing to disallowed origins. <code>*</code> combined with <code>CORS_ALLOW_CREDENTIALS=true</code> is refused at boot. Other knobs: <code>CORS_ALLOWED_METHODS</code>, <code>CORS_ALLOWED_HEADERS</code>, <code>CORS_EXPOSED_HEADERS</code>, <code>CORS_MAX_AGE</code>.</p>
+    </section>
+
+    <section id="graphql">
+      <div class="eyebrow">04b — Request lifecycle</div>
+      <h2>GraphQL</h2>
+      <p><code>POST /api/graphql</code> (registered in <code>App/routes/api.php</code>) runs operations against the code-first schema in <code>App/graphql/schema.php</code>, built with <a href="https://webonyx.github.io/graphql-php/">webonyx/graphql-php</a>. Because it is under <code>/api</code>, it gets the same JSON-body enforcement, CORS and <code>no-store</code> as the REST routes. The example schema exposes <code>posts</code>, <code>post(id)</code>, <code>createPost</code>, <code>updatePost</code> and <code>deletePost</code>.</p>
+      <div class="code term">
+        <div class="file">terminal</div>
+        <pre>curl -X POST localhost:8080/api/graphql -H 'Content-Type: application/json' \
+     -d '{"query":"{ posts(perPage: 5) { id title published } }"}'</pre>
+      </div>
+      <p><code>GraphQLServer</code> applies production-safe defaults: depth and complexity limits (<code>GRAPHQL_MAX_DEPTH</code>, <code>GRAPHQL_MAX_COMPLEXITY</code>), introspection only with <code>APP_DEBUG=true</code>, no GET or batched requests, and masked internal errors. A resolver may throw an <code>HttpException</code> with a 4xx status (including <code>ValidationException</code> and <code>ModelNotFoundException</code>); its message goes to the client, and its status and field errors go under <code>extensions</code>.</p>
     </section>
 
     <section id="middleware">
@@ -768,26 +803,58 @@ $events-&gt;forget(<span class="str">'kernel.handled'</span>);      <span class=
       <h2>Database &amp; models</h2>
       <p><code>Connection::fromEnv()</code> builds a <a href="https://www.doctrine-project.org/projects/dbal.html">Doctrine DBAL</a> connection from environment variables. With nothing set, it defaults to zero-config SQLite at <code>storage/database.sqlite</code>, creating the directory if needed. Set <code>DB_CONNECTION</code> to anything else to switch to MySQL/Postgres/etc. via <code>DB_DRIVER</code>/<code>DB_HOST</code>/<code>DB_PORT</code>/<code>DB_DATABASE</code>/<code>DB_USERNAME</code>/<code>DB_PASSWORD</code>.</p>
 
-      <p><code>Model</code> is a minimal Active Record base — no relationships, casting, eager loading, or migrations. A subclass sets a table name and gets basic CRUD for free:</p>
+      <p><code>Model</code> is an Active Record base with a fluent query builder, relationships, eager loading, attribute casts, timestamps and dirty tracking:</p>
 
       <div class="code">
         <div class="file">example</div>
         <pre><span class="kw">class</span> Post <span class="kw">extends</span> Model
 {
-    <span class="kw">protected static</span> string $table = <span class="str">'posts'</span>;
+    <span class="kw">protected static</span> string $table = <span class="str">'posts'</span>;            <span class="cm">// default: snake plural of the class</span>
+    <span class="kw">protected static</span> array $fillable = [<span class="str">'title'</span>, <span class="str">'body'</span>, <span class="str">'published'</span>];
+    <span class="kw">protected static</span> array $casts = [<span class="str">'published'</span> =&gt; <span class="str">'bool'</span>, <span class="str">'meta'</span> =&gt; <span class="str">'json'</span>];
+    <span class="kw">protected static</span> bool $timestamps = <span class="kw">true</span>;
+
+    <span class="kw">public function</span> author(): BelongsTo { <span class="kw">return</span> $this-&gt;belongsTo(User::<span class="kw">class</span>); }
+    <span class="kw">public function</span> comments(): HasMany { <span class="kw">return</span> $this-&gt;hasMany(Comment::<span class="kw">class</span>); }
+    <span class="kw">public function</span> tags(): BelongsToMany { <span class="kw">return</span> $this-&gt;belongsToMany(Tag::<span class="kw">class</span>); }
 }
 
-Post::all();                       <span class="cm">// static[] — every row</span>
-Post::find(1);                     <span class="cm">// static|null — by primary key</span>
-Post::where(<span class="str">'author'</span>, <span class="str">'Ada'</span>);       <span class="cm">// static[] — equality filter</span>
+Post::query()-&gt;where(<span class="str">'published'</span>, <span class="kw">true</span>)-&gt;where(<span class="str">'views'</span>, <span class="str">'&gt;'</span>, 10)
+    -&gt;with(<span class="str">'author'</span>, <span class="str">'comments.author'</span>)-&gt;latest()-&gt;paginate(15, 1);
 
-$post = Post::create([<span class="str">'title'</span> =&gt; <span class="str">'Hi'</span>]); <span class="cm">// insert, returns the new row</span>
-$post-&gt;title = <span class="str">'Updated'</span>;
-$post-&gt;save();                     <span class="cm">// insert if no id set yet, else update</span>
-$post-&gt;delete();</pre>
+$post = Post::findOrFail(1);                <span class="cm">// 404 if missing</span>
+$post-&gt;comments;                            <span class="cm">// lazy-loaded once, then cached</span>
+$post-&gt;comments()-&gt;create([<span class="str">'body'</span> =&gt; <span class="str">'Hi'</span>]); <span class="cm">// sets post_id</span>
+$post-&gt;tags()-&gt;sync([1, 2]);                 <span class="cm">// pivot post_tag</span>
+$post-&gt;update([<span class="str">'title'</span> =&gt; <span class="str">'New'</span>]);          <span class="cm">// writes only changed columns</span></pre>
       </div>
 
-      <p>Attributes are read and written dynamically (<code>$post-&gt;title</code>) via <code>__get</code>/<code>__set</code> over an internal <code>$attributes</code> array — there's no schema declaration on the model itself. Call <code>Model::setConnection()</code> once at bootstrap before any model is used; <code>bootstrap.php</code> already does this.</p>
+      <p>Relationship methods must be <code>public</code> and declare their relation return type. That is how <code>$post-&gt;comments</code> knows it may call the method, and no other method can be reached through property access. <code>with()</code> runs one query per relation instead of one per row. Nothing is mass-assignable until <code>$fillable</code> lists it. Identifiers, operators and sort directions are whitelisted, and values are always bound. Casts: <code>int</code>, <code>float</code>, <code>string</code>, <code>bool</code>, <code>json</code>, <code>datetime</code> (stored as UTC). Call <code>Model::setConnection()</code> once at bootstrap; the bootstrap already does this.</p>
+    </section>
+
+    <section id="migrations">
+      <div class="eyebrow">09b — Core services</div>
+      <h2>Migrations</h2>
+      <p>Files in <code>App/migrations/</code> named <code>YYYY_MM_DD_HHMMSS_name.php</code> return a <code>Migration</code> (usually an anonymous class) with <code>up(Schema)</code>/<code>down(Schema)</code>. <code>Schema::create()</code> hands you a <code>Blueprint</code>, which is a DBAL <code>Table</code> with shorthands (<code>id</code>, <code>string</code>, <code>text</code>, <code>boolean</code>, <code>decimal</code>, <code>json</code>, <code>timestamps</code>, <code>foreignId</code>, …). <code>Schema::table()</code> alters a table by diffing. <code>Migrator</code> records each run as a batch in the <code>migrations</code> table, and <code>migrate:rollback</code> undoes the latest batch. Migrations run in a transaction on databases with transactional DDL (SQLite, Postgres).</p>
+      <div class="code">
+        <div class="file">App/migrations/2026_01_01_000000_create_posts_table.php</div>
+        <pre><span class="kw">return new class extends</span> Migration {
+    <span class="kw">public function</span> up(Schema $schema): void
+    {
+        $schema-&gt;create(<span class="str">'posts'</span>, <span class="kw">function</span> (Blueprint $table): void {
+            $table-&gt;id();
+            $table-&gt;string(<span class="str">'title'</span>, 200);
+            $table-&gt;text(<span class="str">'body'</span>)-&gt;setNotnull(<span class="kw">false</span>);
+            $table-&gt;boolean(<span class="str">'published'</span>)-&gt;setDefault(<span class="kw">false</span>);
+        });
+    }
+
+    <span class="kw">public function</span> down(Schema $schema): void
+    {
+        $schema-&gt;dropIfExists(<span class="str">'posts'</span>);
+    }
+};</pre>
+      </div>
     </section>
 
     <section id="views">
@@ -829,7 +896,14 @@ docker run --rm -v "$PWD:/app" -w /app php:8.4-cli php bin/console make:controll
           <thead><tr><th>Command</th><th>What it does</th></tr></thead>
           <tbody>
             <tr><td><code>route:list</code></td><td>Prints every registered route as a table — method, URI, name, and controller@method or <code>Closure</code>.</td></tr>
-            <tr><td><code>make:controller {name}</code></td><td>Scaffolds a plain controller class with one <code>index()</code> action into <code>Http/Controllers/</code>. Refuses to overwrite an existing file.</td></tr>
+            <tr><td><code>setup</code></td><td>First run: creates <code>.env</code> from <code>.env.example</code> (never overwrites it), creates <code>storage/</code>, and runs migrations.</td></tr>
+            <tr><td><code>migrate</code> / <code>migrate:rollback [--step=n]</code> / <code>migrate:status</code></td><td>Runs pending migrations as one batch, reverts the last batch(es), or lists each migration's status.</td></tr>
+            <tr><td><code>make:crud {name} [--fields=…] [--no-routes] [--force]</code></td><td>Generates a model, a create-table migration, a REST controller (with validation), an HTML controller, <code>index</code>/<code>show</code> Twig views, and the route registrations. Fields look like <code>name:string,price:decimal,notes:text?</code>.</td></tr>
+            <tr><td><code>make:model {name} [--fields=…] [-m]</code></td><td>Generates a model, plus its migration with <code>-m</code>.</td></tr>
+            <tr><td><code>make:migration {name} [--create=t | --table=t]</code></td><td>Writes a blank, create-table or alter-table migration skeleton.</td></tr>
+            <tr><td><code>make:controller {name} [--api]</code></td><td>Writes a plain controller, or a REST resource controller with <code>--api</code>.</td></tr>
+            <tr><td><code>make:middleware {name}</code> / <code>make:console {name}</code></td><td>Writes a middleware class or a console command.</td></tr>
+            <tr><td><code>static:build [--force]</code></td><td>Pre-renders <code>views/pages/**/*.twig</code> to HTML in <code>public/</code>.</td></tr>
           </tbody>
         </table>
       </div>
@@ -850,6 +924,7 @@ docker run --rm -v "$PWD:/app" -w /app php:8.4-cli php bin/console make:controll
             <tr><td><code>DB_DRIVER</code></td><td><code>pdo_mysql</code></td><td>Doctrine DBAL driver name, used when <code>DB_CONNECTION</code> isn't sqlite.</td></tr>
             <tr><td><code>DB_HOST</code> / <code>DB_PORT</code></td><td><code>127.0.0.1</code> / <code>3306</code></td><td>Non-sqlite connection target.</td></tr>
             <tr><td><code>DB_USERNAME</code> / <code>DB_PASSWORD</code></td><td><code>root</code> / <em>empty</em></td><td>Non-sqlite credentials.</td></tr>
+            <tr><td><code>GRAPHQL_MAX_DEPTH</code> / <code>GRAPHQL_MAX_COMPLEXITY</code></td><td><code>10</code> / <code>500</code></td><td>Limits on GraphQL query nesting and size.</td></tr>
           </tbody>
         </table>
       </div>
@@ -866,11 +941,11 @@ docker run --rm -v "$PWD:/app" -w /app php:8.4-cli php bin/console make:controll
 
       <div class="status-list">
         <div class="status-row done"><span class="icon">✓</span><div class="body"><b>Routing &amp; middleware</b><span>Method-based routes, <code>{param}</code> segments, named routes, an onion-style middleware pipeline.</span></div></div>
-        <div class="status-row done"><span class="icon">✓</span><div class="body"><b>Database layer</b><span>Doctrine DBAL connection + a minimal Active Record base.</span></div></div>
+        <div class="status-row done"><span class="icon">✓</span><div class="body"><b>Database layer</b><span>Doctrine DBAL connection; Active Record ORM with query builder, relationships, eager loading, casts and migrations.</span></div></div>
         <div class="status-row done"><span class="icon">✓</span><div class="body"><b>Templating</b><span>Twig, wired through <code>View</code>.</span></div></div>
-        <div class="status-row done"><span class="icon">✓</span><div class="body"><b>CLI</b><span><code>route:list</code> and <code>make:controller</code> on Symfony Console.</span></div></div>
-        <div class="status-row pending"><span class="icon">○</span><div class="body"><b>Full ORM</b><span>No relationships, migrations, casting, or eager loading — <code>Model</code> is CRUD only.</span></div></div>
-        <div class="status-row pending"><span class="icon">○</span><div class="body"><b>Broader scaffolding</b><span>Only controller generation exists; no model/migration/test generators.</span></div></div>
+        <div class="status-row done"><span class="icon">✓</span><div class="body"><b>CLI</b><span><code>setup</code>, <code>migrate*</code>, <code>make:crud</code>/<code>model</code>/<code>migration</code>/<code>controller</code>/<code>middleware</code>/<code>console</code>, <code>route:list</code>, <code>static:build</code>.</span></div></div>
+        <div class="status-row done"><span class="icon">✓</span><div class="body"><b>APIs</b><span>REST resources and a GraphQL endpoint.</span></div></div>
+        <div class="status-row pending"><span class="icon">○</span><div class="body"><b>ORM extras</b><span>No polymorphic or has-many-through relations, query scopes, soft deletes or GraphQL DataLoader batching.</span></div></div>
         <div class="status-row pending"><span class="icon">○</span><div class="body"><b>Auth &amp; security</b><span>No authentication, authorization, or session handling of any kind yet.</span></div></div>
         <div class="status-row pending"><span class="icon">○</span><div class="body"><b>Example apps</b><span>One demo route (<code>HomeController</code>) — no larger reference application.</span></div></div>
         <div class="status-row pending"><span class="icon">○</span><div class="body"><b>Formal docs &amp; packaging</b><span>This page aside, no published docs site, and no deployment tooling beyond the included Dockerfiles.</span></div></div>

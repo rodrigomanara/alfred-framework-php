@@ -2,6 +2,7 @@
 
 namespace Albert\Core\Database;
 
+use Doctrine\DBAL\Configuration;
 use Doctrine\DBAL\Connection as DbalConnection;
 use Doctrine\DBAL\DriverManager;
 
@@ -22,7 +23,9 @@ class Connection
                 mkdir(dirname($path), 0755, true);
             }
 
-            return DriverManager::getConnection(['driver' => 'pdo_sqlite', 'path' => $path]);
+            $config = (new Configuration())->setMiddlewares([new SqlitePragmas()]);
+
+            return DriverManager::getConnection(['driver' => 'pdo_sqlite', 'path' => $path], $config);
         }
 
         return DriverManager::getConnection([
