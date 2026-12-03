@@ -11,6 +11,8 @@ use RuntimeException;
 
 class Container implements ContainerInterface
 {
+    private ?Closure $classResolver = null;
+
     private array $bindings = [];
 
     private array $instances = [];
@@ -46,13 +48,23 @@ class Container implements ContainerInterface
         return $this->resolve($id);
     }
 
+    /**
+     * Maps a requested class name to the class to build when it has no explicit
+     * binding, e.g. AppOverrides::classFor() to swap App classes for Custom ones.
+     */
+    public function setClassResolver(?Closure $resolver): void
+    {
+        $this->classResolver = $resolver;
+    }
+
     public function resolve(string $abstract): mixed
     {
         if (isset($this->instances[$abstract])) {
             return $this->instances[$abstract];
         }
 
-        $concrete = $this->bindings[$abstract]['concrete'] ?? $abstract;
+        $concrete = $this->bindings[$abstract]['concrete']
+            ?? ($this->classResolver !== null ? ($this->classResolver)($abstract) : $abstract);
         $shared = $this->bindings[$abstract]['shared'] ?? false;
 
         $object = $concrete instanceof Closure

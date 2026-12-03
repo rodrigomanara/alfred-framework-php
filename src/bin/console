@@ -42,31 +42,30 @@ try {
     $app->add(new StaticBuildCommand(
         new StaticSiteBuilder(
             $kernel->container()->get(View::class)->environment(),
-            __DIR__ . '/../App/resources/views',
+            $overrides->directories('resources/views'),
             __DIR__ . '/../public'
         ),
         $kernel->router()
     ));
 
-    //find all commands on App
-    $filesCommand = glob(__DIR__ . '/../App/Commands/*.php');
-    $namespace = '\\Albert\\App\\Commands\\';
+    // Auto-register every command class in App/Commands, then Custom/Commands: a custom
+    // command with the same name replaces the App one (Application::add() keeps the last).
+    $commandDirs = [
+        [__DIR__ . '/../App/Commands', '\\Albert\\App\\Commands\\'],
+        [__DIR__ . '/../Custom/Commands', '\\Albert\\Custom\\Commands\\'],
+    ];
 
-    foreach ($filesCommand as $file) {
-        require_once $file;
+    foreach ($commandDirs as [$dir, $namespace]) {
+        foreach (glob($dir . '/*.php') ?: [] as $file) {
+            require_once $file;
 
-        $baseClassName = basename($file, '.php');
-        $fullClassName = $namespace . $baseClassName;
-        if (class_exists($fullClassName)) {
-
-            $reflection = new ReflectionClass($fullClassName);
-            if ($reflection->isInstantiable()) {
+            $fullClassName = $namespace . basename($file, '.php');
+            if (class_exists($fullClassName) && (new ReflectionClass($fullClassName))->isInstantiable()) {
                 // Through the container, so commands can type-hint services
                 // (e.g. Doctrine\DBAL\Connection) in their constructor.
                 $app->add($kernel->container()->get($fullClassName));
             }
         }
-
     }
 
     $app->run();

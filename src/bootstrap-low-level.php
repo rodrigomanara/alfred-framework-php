@@ -23,6 +23,7 @@ use Albert\Core\Http\Request;
 use Albert\Core\Http\Router;
 use Albert\Core\Kernel;
 use Albert\Core\Security\BruteForce\DatabaseStateStore;
+use Albert\Core\Support\AppOverrides;
 use Albert\Core\View\View;
 use Dotenv\Dotenv;
 
@@ -35,17 +36,27 @@ if (file_exists(__DIR__ . '/.env')) {
 $kernel = new Kernel();
 $container = $kernel->container();
 
-$view = new View(__DIR__ . '/App/resources/views', getenv('APP_DEBUG') === 'true');
+// Custom/ (namespace Albert\Custom\) overrides App/ without editing it: classes,
+// views, routes, migrations, GraphQL schema and commands. See Core/Support/AppOverrides.php.
+$overrides = new AppOverrides(__DIR__ . '/App', __DIR__ . '/Custom');
+$container->instance(AppOverrides::class, $overrides);
+$container->setClassResolver(fn (string $class): string => $overrides->classFor($class));
+
+$view = new View(
+    $overrides->directories('resources/views'),
+    getenv('APP_DEBUG') === 'true',
+    ['app' => $overrides->appPath('resources/views')], // {% extends '@app/...' %} from an override
+);
 $container->instance(View::class, $view);
 
 $connection = Connection::fromEnv(__DIR__);
 $container->instance(\Doctrine\DBAL\Connection::class, $connection);
 Model::setConnection($connection);
-$container->singleton(Migrator::class, fn () => new Migrator($connection, __DIR__ . '/App/migrations'));
+$container->singleton(Migrator::class, fn () => new Migrator($connection, $overrides->directories('migrations')));
 
 // GraphQL: the schema file is only loaded when /api/graphql is actually hit.
 $container->singleton(GraphQLServer::class, fn () => new GraphQLServer(
-    require __DIR__ . '/App/graphql/schema.php',
+    require $overrides->file('graphql/schema.php'),
     getenv('APP_DEBUG') === 'true',
     (int) (getenv('GRAPHQL_MAX_DEPTH') ?: 10),
     (int) (getenv('GRAPHQL_MAX_COMPLEXITY') ?: 500),
@@ -88,18 +99,26 @@ if (getenv('BRUTALFORCE_ENABLED') !== 'false') {
 $gate = AuthServiceProvider::register(
     $kernel,
     $connection,
-    User::class,
+    $overrides->classFor(User::class),
     throttleStore: $bruteForceStore,
     view: $view,
 );
-$gate->policy(Task::class, TaskPolicy::class);
+$gate->policy(Task::class, $overrides->classFor(TaskPolicy::class));
 $gate->define('admin', fn (User $user): bool => $user->is_admin === true);
 
-(require __DIR__ . '/App/routes/web.php')($kernel->router());
+// Custom route files load before App's: the router takes the first match, so a
+// custom route with the same method + URI replaces the App one.
+foreach ($overrides->files('routes/web.php') as $routes) {
+    (require $routes)($kernel->router());
+}
 
 // REST API: every route in api.php lives under /api and gets JSON body parsing,
 // JSON error bodies and no-store caching (see ApiMiddleware).
-if (file_exists(__DIR__ . '/App/routes/api.php')) {
-    $apiRoutes = require __DIR__ . '/App/routes/api.php';
-    $kernel->router()->group('/api', fn (Router $router) => $apiRoutes($router), ApiMiddleware::class);
+$apiRouteFiles = array_map(fn (string $file) => require $file, $overrides->files('routes/api.php'));
+if ($apiRouteFiles !== []) {
+    $kernel->router()->group('/api', function (Router $router) use ($apiRouteFiles): void {
+        foreach ($apiRouteFiles as $routes) {
+            $routes($router);
+        }
+    }, ApiMiddleware::class);
 }

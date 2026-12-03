@@ -81,6 +81,7 @@ src/
 │   ├── graphql/schema.php  # GraphQL schema
 │   ├── resources/views/    # Twig templates (pages/ = static pages, layouts/ = shared layouts)
 │   └── routes/             # web.php (HTML routes), api.php (/api routes)
+├── Custom/                 # Your overrides of App/ (namespace Albert\Custom), see Custom/README.md
 ├── Core/                   # Framework core (namespace Albert\Core)
 │   ├── Container.php, EventListener.php, Kernel.php
 │   ├── Http/               # Router, Route, Request, Response, middleware
@@ -102,6 +103,19 @@ src/
 ```
 
 ## Usage
+
+### Overriding App without editing it
+
+To change something the app ships with, put the change in `src/Custom/` (namespace `Albert\Custom\`) at the same path, and leave `App/` alone. That way `App/` can be updated without merge conflicts. In `Custom/` you can:
+
+- **Replace a class:** add a class that extends the App class it replaces, e.g. `Custom/Http/Controllers/TaskController.php`.
+- **Replace a template:** `Custom/resources/views/tasks/index.twig`. It can build on the original with `{% extends '@app/tasks/index.twig' %}`.
+- **Add or replace routes:** `Custom/routes/web.php` and `api.php` load first, so a route with the same method and URI replaces the App one.
+- **Replace or add migrations:** a file with the same name replaces the App migration.
+- **Replace the GraphQL schema:** `Custom/graphql/schema.php`.
+- **Replace or add commands:** `Custom/Commands/`. A command with the same name replaces the App one.
+
+See [`src/Custom/README.md`](src/Custom/README.md) for the details and limits. New features still go in `App/`, and that's where the `make:*` generators write.
 
 ### Routes
 
