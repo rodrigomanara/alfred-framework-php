@@ -1,6 +1,6 @@
 <?php
 
-namespace Albert\Core\Database;
+namespace Albert\App\Core\Database;
 
 use Doctrine\DBAL\Configuration;
 use Doctrine\DBAL\Connection as DbalConnection;

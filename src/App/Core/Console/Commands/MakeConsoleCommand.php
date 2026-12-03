@@ -1,8 +1,8 @@
 <?php
 
-namespace Albert\Core\Console\Commands;
+namespace Albert\App\Core\Console\Commands;
 
-use Albert\Core\Kernel;
+use Albert\App\Core\Kernel;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;

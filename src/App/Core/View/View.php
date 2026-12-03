@@ -1,6 +1,6 @@
 <?php
 
-namespace Albert\Core\View;
+namespace Albert\App\Core\View;
 
 use Twig\Environment;
 use Twig\Error\LoaderError;

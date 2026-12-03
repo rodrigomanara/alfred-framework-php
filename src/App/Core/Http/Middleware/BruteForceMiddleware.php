@@ -1,11 +1,11 @@
 <?php
 
-namespace Albert\Core\Http\Middleware;
+namespace Albert\App\Core\Http\Middleware;
 
-use Albert\Core\Http\MiddlewareInterface;
-use Albert\Core\Http\Response;
-use Albert\Core\Security\BruteForce\DatabaseStateStore;
-use Albert\Core\Security\BruteForce\FixedClientResolver;
+use Albert\App\Core\Http\MiddlewareInterface;
+use Albert\App\Core\Http\Response;
+use Albert\App\Core\Security\BruteForce\DatabaseStateStore;
+use Albert\App\Core\Security\BruteForce\FixedClientResolver;
 use BrutalForce\Cache\StateStoreInterface;
 use BrutalForce\Initiate;
 use BrutalForce\Time\ClockInterface;

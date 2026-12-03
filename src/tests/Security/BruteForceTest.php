@@ -2,11 +2,11 @@
 
 namespace Albert\Tests\Security;
 
-use Albert\Core\Http\Middleware\BruteForceMiddleware;
-use Albert\Core\Http\Middleware\SecurityHeadersMiddleware;
-use Albert\Core\Http\Request;
-use Albert\Core\Kernel;
-use Albert\Core\Security\BruteForce\DatabaseStateStore;
+use Albert\App\Core\Http\Middleware\BruteForceMiddleware;
+use Albert\App\Core\Http\Middleware\SecurityHeadersMiddleware;
+use Albert\App\Core\Http\Request;
+use Albert\App\Core\Kernel;
+use Albert\App\Core\Security\BruteForce\DatabaseStateStore;
 use BrutalForce\Cache\StateStoreInterface;
 use BrutalForce\Time\ClockInterface;
 use Doctrine\DBAL\Configuration;

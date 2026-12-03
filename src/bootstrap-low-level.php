@@ -10,21 +10,21 @@ require __DIR__ . '/vendor/autoload.php';
 use Albert\App\Models\Task;
 use Albert\App\Models\User;
 use Albert\App\Policies\TaskPolicy;
-use Albert\Core\Auth\AuthServiceProvider;
-use Albert\Core\Database\Connection;
-use Albert\Core\Database\Migrations\Migrator;
-use Albert\Core\Database\Model;
-use Albert\Core\GraphQL\GraphQLServer;
-use Albert\Core\Http\Middleware\ApiMiddleware;
-use Albert\Core\Http\Middleware\BruteForceMiddleware;
-use Albert\Core\Http\Middleware\CorsMiddleware;
-use Albert\Core\Http\Middleware\SecurityHeadersMiddleware;
-use Albert\Core\Http\Request;
-use Albert\Core\Http\Router;
-use Albert\Core\Kernel;
-use Albert\Core\Security\BruteForce\DatabaseStateStore;
-use Albert\Core\Support\AppOverrides;
-use Albert\Core\View\View;
+use Albert\App\Core\Auth\AuthServiceProvider;
+use Albert\App\Core\Database\Connection;
+use Albert\App\Core\Database\Migrations\Migrator;
+use Albert\App\Core\Database\Model;
+use Albert\App\Core\GraphQL\GraphQLServer;
+use Albert\App\Core\Http\Middleware\ApiMiddleware;
+use Albert\App\Core\Http\Middleware\BruteForceMiddleware;
+use Albert\App\Core\Http\Middleware\CorsMiddleware;
+use Albert\App\Core\Http\Middleware\SecurityHeadersMiddleware;
+use Albert\App\Core\Http\Request;
+use Albert\App\Core\Http\Router;
+use Albert\App\Core\Kernel;
+use Albert\App\Core\Security\BruteForce\DatabaseStateStore;
+use Albert\App\Core\Support\AppOverrides;
+use Albert\App\Core\View\View;
 use Dotenv\Dotenv;
 
 if (file_exists(__DIR__ . '/.env')) {
@@ -37,7 +37,7 @@ $kernel = new Kernel();
 $container = $kernel->container();
 
 // Custom/ (namespace Albert\Custom\) overrides App/ without editing it: classes,
-// views, routes, migrations, GraphQL schema and commands. See Core/Support/AppOverrides.php.
+// views, routes, migrations, GraphQL schema and commands. See App/Core/Support/AppOverrides.php.
 $overrides = new AppOverrides(__DIR__ . '/App', __DIR__ . '/Custom');
 $container->instance(AppOverrides::class, $overrides);
 $container->setClassResolver(fn (string $class): string => $overrides->classFor($class));

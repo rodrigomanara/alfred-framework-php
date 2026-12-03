@@ -1,24 +1,24 @@
 #!/usr/bin/env php
 <?php
 
-use Albert\Core\Console\Commands\MakeConsoleCommand;
-use Albert\Core\Console\Commands\MakeControllerCommand;
-use Albert\Core\Console\Commands\MakeCrudCommand;
-use Albert\Core\Console\Commands\MakeMiddlewareCommand;
-use Albert\Core\Console\Commands\MakeMigrationCommand;
-use Albert\Core\Console\Commands\MakeModelCommand;
-use Albert\Core\Console\Commands\MigrateCommand;
-use Albert\Core\Console\Commands\MigrateRollbackCommand;
-use Albert\Core\Console\Commands\MigrateStatusCommand;
-use Albert\Core\Console\Commands\RouteListCommand;
-use Albert\Core\Console\Commands\SetupCommand;
-use Albert\Core\Console\Commands\StaticBuildCommand;
-use Albert\Core\Console\Scaffold\Scaffolder;
-use Albert\Core\Database\Migrations\Migrator;
-use Albert\Core\View\StaticSiteBuilder;
-use Albert\Core\View\View;
+use Albert\App\Core\Console\Commands\MakeConsoleCommand;
+use Albert\App\Core\Console\Commands\MakeControllerCommand;
+use Albert\App\Core\Console\Commands\MakeCrudCommand;
+use Albert\App\Core\Console\Commands\MakeMiddlewareCommand;
+use Albert\App\Core\Console\Commands\MakeMigrationCommand;
+use Albert\App\Core\Console\Commands\MakeModelCommand;
+use Albert\App\Core\Console\Commands\MigrateCommand;
+use Albert\App\Core\Console\Commands\MigrateRollbackCommand;
+use Albert\App\Core\Console\Commands\MigrateStatusCommand;
+use Albert\App\Core\Console\Commands\RouteListCommand;
+use Albert\App\Core\Console\Commands\SetupCommand;
+use Albert\App\Core\Console\Commands\StaticBuildCommand;
+use Albert\App\Core\Console\Scaffold\Scaffolder;
+use Albert\App\Core\Database\Migrations\Migrator;
+use Albert\App\Core\View\StaticSiteBuilder;
+use Albert\App\Core\View\View;
 use Symfony\Component\Console\Application;
-/** @var \Albert\Core\Kernel $kernel */
+/** @var \Albert\App\Core\Kernel $kernel */
 $kernel = null;
 require __DIR__ . '/../bootstrap-low-level.php';
 

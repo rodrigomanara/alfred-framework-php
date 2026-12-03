@@ -7,5 +7,5 @@
 
 require __DIR__ . '/bootstrap-low-level.php';
 
-/** @var \Albert\Core\Kernel $kernel */
+/** @var \Albert\App\Core\Kernel $kernel */
 $kernel->run();

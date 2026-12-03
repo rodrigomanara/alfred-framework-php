@@ -1,14 +1,14 @@
 <?php
 
-namespace Albert\Core;
+namespace Albert\App\Core;
 
-use Albert\Core\Http\Exception\HttpException;
-use Albert\Core\Http\Exception\ValidationException;
-use Albert\Core\Http\JsonResponse;
-use Albert\Core\Http\MiddlewareInterface;
-use Albert\Core\Http\Request;
-use Albert\Core\Http\Response;
-use Albert\Core\Http\Router;
+use Albert\App\Core\Http\Exception\HttpException;
+use Albert\App\Core\Http\Exception\ValidationException;
+use Albert\App\Core\Http\JsonResponse;
+use Albert\App\Core\Http\MiddlewareInterface;
+use Albert\App\Core\Http\Request;
+use Albert\App\Core\Http\Response;
+use Albert\App\Core\Http\Router;
 use Closure;
 use JsonSerializable;
 use Symfony\Component\HttpFoundation\Exception\RequestExceptionInterface;

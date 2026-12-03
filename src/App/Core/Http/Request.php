@@ -1,9 +1,9 @@
 <?php
 
-namespace Albert\Core\Http;
+namespace Albert\App\Core\Http;
 
-use Albert\Core\Http\Exception\HttpException;
-use Albert\Core\Session\Session;
+use Albert\App\Core\Http\Exception\HttpException;
+use Albert\App\Core\Session\Session;
 use JsonException;
 use Symfony\Component\HttpFoundation\Request as SymfonyRequest;
 

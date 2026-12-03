@@ -1,6 +1,6 @@
 <?php
 
-namespace Albert\Core;
+namespace Albert\App\Core;
 
 use Closure;
 use Psr\Container\ContainerInterface;

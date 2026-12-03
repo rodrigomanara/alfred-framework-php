@@ -2,7 +2,7 @@
 
 namespace Albert\Tests\Security;
 
-use Albert\Core\Console\Commands\MakeControllerCommand;
+use Albert\App\Core\Console\Commands\MakeControllerCommand;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Tester\CommandTester;

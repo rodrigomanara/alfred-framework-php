@@ -72,7 +72,18 @@ Then open <http://localhost:8000>, <http://localhost:8000/demo> (interactive dem
 
 ```
 src/
-├── App/                    # Your application code (namespace Albert\App)
+├── App/                    # Application + framework core (namespace Albert\App)
+│   ├── Core/               # Framework core (namespace Albert\App\Core)
+│   │   ├── Container.php, EventListener.php, Kernel.php
+│   │   ├── Http/           # Router, Route, Request, Response, middleware
+│   │   ├── Database/       # Connection, Model, QueryBuilder, Relations/, Migrations/
+│   │   ├── GraphQL/        # GraphQL server + endpoint controller
+│   │   ├── Auth/           # AuthManager, Gate, tokens, Hasher, LoginThrottle, auth middleware
+│   │   ├── Session/        # Server-side sessions, StartSession + VerifyCsrfToken middleware
+│   │   ├── Security/       # Brute-force state store
+│   │   ├── Support/        # Str, AppOverrides
+│   │   ├── View/           # Twig wrapper, static site builder
+│   │   └── Console/        # Built-in CLI commands + Scaffold/ (code generators)
 │   ├── Commands/           # Console commands, registered automatically
 │   ├── Http/Controllers/   # Controllers
 │   ├── Models/             # Model subclasses (Post, User, Task)
@@ -81,17 +92,7 @@ src/
 │   ├── graphql/schema.php  # GraphQL schema
 │   ├── resources/views/    # Twig templates (pages/ = static pages, layouts/ = shared layouts)
 │   └── routes/             # web.php (HTML routes), api.php (/api routes)
-├── Custom/                 # Your overrides of App/ (namespace Albert\Custom), see Custom/README.md
-├── Core/                   # Framework core (namespace Albert\Core)
-│   ├── Container.php, EventListener.php, Kernel.php
-│   ├── Http/               # Router, Route, Request, Response, middleware
-│   ├── Database/           # Connection, Model, QueryBuilder, Relations/, Migrations/
-│   ├── GraphQL/            # GraphQL server + endpoint controller
-│   ├── Auth/               # AuthManager, Gate, tokens, Hasher, LoginThrottle, auth middleware
-│   ├── Session/            # Server-side sessions, StartSession + VerifyCsrfToken middleware
-│   ├── Security/           # Brute-force state store
-│   ├── View/               # Twig wrapper
-│   └── Console/            # Built-in CLI commands + Scaffold/ (code generators)
+├── Custom/                 # Your overrides of App/ incl. App/Core (namespace Albert\Custom), see Custom/README.md
 ├── bin/console             # CLI entry point
 ├── bin/dev-router.php      # Router for PHP's built-in server
 ├── public/index.php        # HTTP front controller (web root)
@@ -123,7 +124,7 @@ Register routes in `src/App/routes/web.php`:
 
 ```php
 use Albert\App\Http\Controllers\HomeController;
-use Albert\Core\Http\Router;
+use Albert\App\Core\Http\Router;
 
 return function (Router $router): void {
     $router->get('/', [HomeController::class, 'index'], 'home');
@@ -186,9 +187,9 @@ Controllers are resolved through the container, so constructor dependencies are 
 ```php
 namespace Albert\App\Http\Controllers;
 
-use Albert\Core\Http\Request;
-use Albert\Core\Http\Response;
-use Albert\Core\View\View;
+use Albert\App\Core\Http\Request;
+use Albert\App\Core\Http\Response;
+use Albert\App\Core\View\View;
 
 readonly class HomeController
 {
@@ -205,7 +206,7 @@ To scaffold a new controller, run `php bin/console make:controller PostControlle
 
 ### Middleware
 
-Middleware implements `Albert\Core\Http\MiddlewareInterface`:
+Middleware implements `Albert\App\Core\Http\MiddlewareInterface`:
 
 ```php
 public function handle(Request $request, Closure $next): Response
@@ -275,7 +276,7 @@ Middleware takes arguments as `Class:arg1,arg2`. What's built in: session cookie
 ```php
 namespace Albert\App\Models;
 
-use Albert\Core\Database\Model;
+use Albert\App\Core\Database\Model;
 
 class User extends Model
 {

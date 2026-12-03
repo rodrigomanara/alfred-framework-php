@@ -2,11 +2,11 @@
 
 namespace Albert\Tests\Security;
 
-use Albert\Core\Http\Middleware\SecurityHeadersMiddleware;
-use Albert\Core\Http\Request;
-use Albert\Core\Http\Response;
-use Albert\Core\Kernel;
-use Albert\Core\View\View;
+use Albert\App\Core\Http\Middleware\SecurityHeadersMiddleware;
+use Albert\App\Core\Http\Request;
+use Albert\App\Core\Http\Response;
+use Albert\App\Core\Kernel;
+use Albert\App\Core\View\View;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;

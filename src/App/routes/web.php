@@ -6,11 +6,11 @@ use Albert\App\Http\Controllers\Auth\RegisterController;
 use Albert\App\Http\Controllers\DemoController;
 use Albert\App\Http\Controllers\HomeController;
 use Albert\App\Http\Controllers\TaskController;
-use Albert\Core\Auth\Middleware\Authenticate;
-use Albert\Core\Auth\Middleware\RedirectIfAuthenticated;
-use Albert\Core\Http\Router;
-use Albert\Core\Session\Middleware\StartSession;
-use Albert\Core\Session\Middleware\VerifyCsrfToken;
+use Albert\App\Core\Auth\Middleware\Authenticate;
+use Albert\App\Core\Auth\Middleware\RedirectIfAuthenticated;
+use Albert\App\Core\Http\Router;
+use Albert\App\Core\Session\Middleware\StartSession;
+use Albert\App\Core\Session\Middleware\VerifyCsrfToken;
 
 return function (Router $router): void {
     // Stateless pages: no session, no cookie.

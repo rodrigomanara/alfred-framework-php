@@ -1,6 +1,6 @@
 <?php
 
-namespace Albert\Core\Security\BruteForce;
+namespace Albert\App\Core\Security\BruteForce;
 
 use BrutalForce\Cache\StateStoreInterface;
 use Doctrine\DBAL\Connection;

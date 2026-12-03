@@ -1,6 +1,6 @@
 <?php
 
-namespace Albert\Core\Console\Commands;
+namespace Albert\App\Core\Console\Commands;
 
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -56,8 +56,8 @@ class MakeControllerCommand extends Command
 
         namespace Albert\\App\\Http\\Controllers;
 
-        use Albert\\Core\\Http\\Request;
-        use Albert\\Core\\Http\\Response;
+        use Albert\\App\\Core\\Http\\Request;
+        use Albert\\App\\Core\\Http\\Response;
 
         class {$name}
         {
@@ -87,10 +87,10 @@ class MakeControllerCommand extends Command
 
         namespace Albert\\App\\Http\\Controllers\\Api;
 
-        use Albert\\Core\\Http\\Exception\\HttpException;
-        use Albert\\Core\\Http\\JsonResponse;
-        use Albert\\Core\\Http\\Request;
-        use Albert\\Core\\Http\\Validator;
+        use Albert\\App\\Core\\Http\\Exception\\HttpException;
+        use Albert\\App\\Core\\Http\\JsonResponse;
+        use Albert\\App\\Core\\Http\\Request;
+        use Albert\\App\\Core\\Http\\Validator;
 
         /**
          * Register in App/routes/api.php:

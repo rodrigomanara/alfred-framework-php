@@ -1,11 +1,10 @@
 parameters:
     level: 5
     paths:
-        - Core
         - App
         - Custom
         - public
     ignoreErrors:
         -
             message: '#Unsafe usage of new static\(\)#'
-            path: Core/Database/Model.php
+            path: App/Core/Database/Model.php

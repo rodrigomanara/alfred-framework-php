@@ -7,7 +7,6 @@
 
     <rule ref="PSR12"/>
 
-    <file>Core</file>
     <file>Http</file>
     <file>Database</file>
     <file>View</file>

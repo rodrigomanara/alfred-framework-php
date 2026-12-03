@@ -1,13 +1,13 @@
 <?php
 
-namespace Albert\Core\Database;
+namespace Albert\App\Core\Database;
 
-use Albert\Core\Database\Relations\BelongsTo;
-use Albert\Core\Database\Relations\BelongsToMany;
-use Albert\Core\Database\Relations\HasMany;
-use Albert\Core\Database\Relations\HasOne;
-use Albert\Core\Database\Relations\Relation;
-use Albert\Core\Support\Str;
+use Albert\App\Core\Database\Relations\BelongsTo;
+use Albert\App\Core\Database\Relations\BelongsToMany;
+use Albert\App\Core\Database\Relations\HasMany;
+use Albert\App\Core\Database\Relations\HasOne;
+use Albert\App\Core\Database\Relations\Relation;
+use Albert\App\Core\Support\Str;
 use DateTimeImmutable;
 use DateTimeInterface;
 use DateTimeZone;

@@ -2,7 +2,7 @@
 
 namespace Albert\Tests\Core;
 
-use Albert\Core\EventListener;
+use Albert\App\Core\EventListener;
 use PHPUnit\Framework\TestCase;
 
 class EventListenerTest extends TestCase

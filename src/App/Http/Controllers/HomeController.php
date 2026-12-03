@@ -2,9 +2,9 @@
 
 namespace Albert\App\Http\Controllers;
 
-use Albert\Core\Http\Request;
-use Albert\Core\Http\Response;
-use Albert\Core\View\View;
+use Albert\App\Core\Http\Request;
+use Albert\App\Core\Http\Response;
+use Albert\App\Core\View\View;
 
 readonly class HomeController
 {

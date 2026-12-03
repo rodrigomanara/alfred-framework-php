@@ -598,7 +598,7 @@ docker run --rm -p 8000:8000 -v "$PWD:/app" -w /app \
 ├── index.php             <span class="cm">// HTTP entry point: bootstrap + $kernel->run()</span>
 ├── bin/console            <span class="cm">// CLI entry point (Symfony Console)</span>
 ├── routes/web.php         <span class="cm">// route table, receives the Router</span>
-├── Core/                  <span class="cm">// Container, EventListener, Kernel</span>
+├── App/Core/              <span class="cm">// Container, EventListener, Kernel</span>
 ├── Http/                  <span class="cm">// Router, Route, MiddlewareInterface, Controllers/, Middleware/</span>
 ├── Database/               <span class="cm">// Connection, Model, QueryBuilder, Relations/, Migrations/</span>
 ├── GraphQL/                <span class="cm">// GraphQLServer, GraphQLController</span>

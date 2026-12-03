@@ -1,6 +1,6 @@
 <?php
 
-namespace Albert\Core\Http;
+namespace Albert\App\Core\Http;
 
 use Closure;
 use Symfony\Component\HttpFoundation\Request;

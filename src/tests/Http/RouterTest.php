@@ -2,9 +2,9 @@
 
 namespace Albert\Tests\Http;
 
-use Albert\Core\Http\Router;
+use Albert\App\Core\Http\Router;
 use PHPUnit\Framework\TestCase;
-use Albert\Core\Http\Request;
+use Albert\App\Core\Http\Request;
 
 class RouterTest extends TestCase
 {

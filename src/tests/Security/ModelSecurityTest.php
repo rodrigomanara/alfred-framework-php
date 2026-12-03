@@ -2,7 +2,7 @@
 
 namespace Albert\Tests\Security;
 
-use Albert\Core\Database\Model;
+use Albert\App\Core\Database\Model;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use PHPUnit\Framework\Attributes\Group;

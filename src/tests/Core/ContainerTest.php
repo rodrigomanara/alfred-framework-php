@@ -2,7 +2,7 @@
 
 namespace Albert\Tests\Core;
 
-use Albert\Core\Container;
+use Albert\App\Core\Container;
 use PHPUnit\Framework\TestCase;
 
 class ContainerTest extends TestCase
