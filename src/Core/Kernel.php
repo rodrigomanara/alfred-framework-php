@@ -11,6 +11,7 @@ use Albert\Core\Http\Response;
 use Albert\Core\Http\Router;
 use Closure;
 use JsonSerializable;
+use Symfony\Component\HttpFoundation\Exception\RequestExceptionInterface;
 use Symfony\Component\HttpFoundation\Request as SymfonyRequest;
 use Throwable;
 
@@ -133,9 +134,16 @@ class Kernel
     {
         $resolve = function (Closure $next, MiddlewareInterface|string $middleware) {
             return function (Request $request) use ($next, $middleware): Response {
-                $instance = is_string($middleware) ? $this->container->get($middleware) : $middleware;
+                $arguments = [];
+                if (is_string($middleware)) {
+                    // "Class:arg1,arg2" passes string arguments after $next, e.g.
+                    // Authorize::class . ':update-settings'. Class names never contain ':'.
+                    [$class, $parameters] = array_pad(explode(':', $middleware, 2), 2, null);
+                    $arguments = $parameters === null || $parameters === '' ? [] : explode(',', $parameters);
+                    $middleware = $this->container->get($class);
+                }
 
-                return $instance->handle($request, $next);
+                return $middleware->handle($request, $next, ...$arguments);
             };
         };
 
@@ -175,6 +183,12 @@ class Kernel
                 $exception->getHeaders(),
                 $errors
             );
+        }
+
+        // Malformed input caught by HttpFoundation (e.g. ?page[]=1 read with get(),
+        // a forged Host header) is the client's fault: 400, not 500.
+        if ($exception instanceof RequestExceptionInterface) {
+            return $this->error($request, Response::HTTP_BAD_REQUEST, 'Bad Request');
         }
 
         $debug = getenv('APP_DEBUG') === 'true';

@@ -7,6 +7,10 @@
 
 require __DIR__ . '/vendor/autoload.php';
 
+use Albert\App\Models\Task;
+use Albert\App\Models\User;
+use Albert\App\Policies\TaskPolicy;
+use Albert\Core\Auth\AuthServiceProvider;
 use Albert\Core\Database\Connection;
 use Albert\Core\Database\Migrations\Migrator;
 use Albert\Core\Database\Model;
@@ -78,6 +82,18 @@ if (getenv('BRUTALFORCE_ENABLED') !== 'false') {
         'lock_steps' => getenv('BRUTALFORCE_LOCK_STEPS') === false ? [60, 300, 900] : null,
     ], fn ($value) => $value !== null)));
 }
+
+// Sessions (server-side, `sessions` table), session + bearer-token auth, Gate,
+// login throttling and the Twig helpers (csrf_field(), auth_user(), can(), ...).
+$gate = AuthServiceProvider::register(
+    $kernel,
+    $connection,
+    User::class,
+    throttleStore: $bruteForceStore,
+    view: $view,
+);
+$gate->policy(Task::class, TaskPolicy::class);
+$gate->define('admin', fn (User $user): bool => $user->is_admin === true);
 
 (require __DIR__ . '/App/routes/web.php')($kernel->router());
 

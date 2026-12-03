@@ -3,6 +3,7 @@
 namespace Albert\Core\Http;
 
 use Albert\Core\Http\Exception\HttpException;
+use Albert\Core\Session\Session;
 use JsonException;
 use Symfony\Component\HttpFoundation\Request as SymfonyRequest;
 
@@ -67,5 +68,28 @@ class Request extends SymfonyRequest
         }
 
         return $data;
+    }
+
+    /** Request attribute StartSession stores the session under. */
+    public const SESSION_ATTRIBUTE = '_albert_session';
+
+    /**
+     * The server-side session (routes in the "web" group, i.e. behind StartSession).
+     * Not Symfony's getSession(): that one is PHP-native-session based.
+     */
+    public function session(): Session
+    {
+        $session = $this->attributes->get(self::SESSION_ATTRIBUTE);
+
+        if (!$session instanceof Session) {
+            throw new \RuntimeException('No session on this request: add StartSession to the route.');
+        }
+
+        return $session;
+    }
+
+    public function hasAppSession(): bool
+    {
+        return $this->attributes->get(self::SESSION_ATTRIBUTE) instanceof Session;
     }
 }

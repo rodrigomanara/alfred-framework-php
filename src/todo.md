@@ -36,12 +36,12 @@
 - [x] add support a custom folder so new development will be done there not on the main files (top-level `src/App/` directory, namespace `App\`, holds controllers/models/routes/views; `src/` is now framework-core only.)
 - [x] add feature to generate a model setup (Controller , View and Module) (`make:crud Name --fields="title:string,body:text?"`: model + migration + API controller + web controller + index/show Twig views + routes. HTML views are read-only until phase 8 adds sessions/CSRF; writes go through the JSON API.)
 ### Phase 8: Develop authentication and security features
-- [ ] Implement authentication and authorization mechanisms.
-- [ ] Integrate security best practices.
+- [x] Implement authentication and authorization mechanisms. (`Core/Session/`: server-side sessions (`sessions` table, rows keyed by SHA-256 of the id), flash data, `StartSession` + `VerifyCsrfToken` middleware ("web" group in `App/routes/web.php`). `Core/Auth/`: `AuthManager` (session login: `attempt/login/logout/user`; bearer tokens via `AuthenticateWithToken`), `AccessToken` + `TokenRepository` (hashed personal access tokens with abilities + expiry, `TokenAbility` middleware), `Gate` (abilities, policies, `before()`, `Authorize` middleware), `Authenticate`/`RedirectIfAuthenticated` middleware, Twig helpers (`csrf_field`, `auth_user`, `can`, `old`, `errors`, `flash`). Kernel: parameterised middleware `Class:arg1,arg2`. CLI: `user:create`, `token:create`. Not yet: password reset / email verification (needs mail), remember-me, 2FA, OAuth.)
+- [x] Integrate security best practices. (HttpOnly + SameSite=Lax session cookie, `__Host-`/Secure on HTTPS; id rotation on login/logout; strict session ids; CSRF token (constant-time) + Origin/Sec-Fetch-Site check; bcrypt/Argon2id with rehash on login, 72-byte limit; timing-equalised login (no user enumeration); `LoginThrottle` per account+IP and per IP; open-redirect-safe `RedirectResponse::safePath()/back()`; hidden password hashes; non-fillable `is_admin`/`user_id`; 404 (not 403) for other users' records; tokens only via `Authorization` header; HttpFoundation `BadRequestException` → 400 instead of 500. Tests: `tests/Security/AuthSecurityTest.php`.)
 
 ### Phase 9: Build example applications and demos
-- [ ] Develop a variety of example applications.
-- [ ] Create interactive demos showcasing framework features.
+- [x] Develop a variety of example applications. (Task app: HTML forms with CSRF at `/tasks` (+ `/login`, `/register`, `/account/tokens`), JSON API with bearer tokens + abilities at `/api/tasks` and `/api/auth/token`, ownership via `App/Policies/TaskPolicy`; the existing Post blog API (REST + GraphQL). `bin/console demo:seed` (APP_DEBUG only) creates `demo@example.com` / `password123`.)
+- [x] Create interactive demos showcasing framework features. (`/demo`: live routing/escaping, REST, validation (422), GraphQL, token issuance + ability scoping, CSRF rejection, and the route table, driven by `public/assets/demo.js`.)
 
 ### Phase 10: Create comprehensive documentation
 - [ ] Write detailed documentation for all framework components.

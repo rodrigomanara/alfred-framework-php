@@ -1,8 +1,8 @@
 # Albert Framework
 
-A small, modern PHP 8.3+ web framework (Composer package `albert/framework`, working title "Nexus" in the design docs). It provides a DI container, an event dispatcher, a router with a middleware pipeline, an Active Record ORM with relationships and migrations on Doctrine DBAL, a REST + GraphQL API layer, Twig views, a Symfony Console CLI with code generators and a built-in security layer.
+A small, modern PHP 8.3+ web framework (Composer package `albert/framework`, working title "Nexus" in the design docs). It provides a DI container, an event dispatcher, a router with a middleware pipeline, an Active Record ORM with relationships and migrations on Doctrine DBAL, a REST + GraphQL API layer, Twig views, a Symfony Console CLI with code generators, sessions + authentication + authorization, and a built-in security layer. It ships an example task app and an interactive demo page.
 
-> **Status: early MVP.** There is no authentication and no packaging yet. See [`src/todo.md`](src/todo.md) for what is done and what is still open.
+> **Status: early MVP.** There is no packaging yet. See [`src/todo.md`](src/todo.md) for what is done and what is still open.
 
 ## Features
 
@@ -13,6 +13,8 @@ A small, modern PHP 8.3+ web framework (Composer package `albert/framework`, wor
 - **APIs**: REST resources (`Router::resource()`, JSON errors, validation) and a GraphQL endpoint (`POST /api/graphql`, webonyx/graphql-php) with depth/complexity limits.
 - **Views**: Twig templates, plus pre-rendered static pages.
 - **CLI**: `setup`, `migrate` (+ `:rollback`, `:status`), `make:crud` (model + migration + API/web controllers + views + routes in one go), `make:model`, `make:migration`, `make:controller`, `make:middleware`, `make:console`, `route:list`, `static:build`. Any command you put in `App/Commands/` is registered automatically.
+- **Auth**: server-side sessions with flash data, CSRF protection, session login (register/login/logout), API bearer tokens with abilities, a `Gate` with policies, failed-login throttling.
+- **Examples**: a per-user task app (HTML forms at `/tasks`, token API at `/api/tasks`) and an interactive feature tour at `/demo`.
 - **Security**: security headers (CSP, HSTS, `X-Frame-Options`, and others) and a server-side brute-force/flood guard that returns `429` with `Retry-After`.
 - **Events**: `kernel.handling`, `kernel.handled` and `kernel.exception` hooks around every request.
 
@@ -62,7 +64,7 @@ docker run --rm -p 8000:8000 -v "$PWD/src:/app" -w /app php:8.4-cli \
   php -S 0.0.0.0:8000 -t public bin/dev-router.php
 ```
 
-Then open <http://localhost:8000> or <http://localhost:8000/hello/you>. `bin/dev-router.php` serves the pre-rendered pages from `public/` (`/about` → `about.html`) the same way nginx does, and sends everything else to `public/index.php`.
+Then open <http://localhost:8000>, <http://localhost:8000/demo> (interactive demo) or <http://localhost:8000/tasks> (example app; run `php bin/console demo:seed` with `APP_DEBUG=true` first to get `demo@example.com` / `password123`). `bin/dev-router.php` serves the pre-rendered pages from `public/` (`/about` → `about.html`) the same way nginx does, and sends everything else to `public/index.php`.
 
 > **Important:** the web root must be `src/public/`, never `src/`. Serving `src/` would expose `.env`, `vendor/`, the SQLite database and the source code.
 
@@ -73,7 +75,8 @@ src/
 ├── App/                    # Your application code (namespace Albert\App)
 │   ├── Commands/           # Console commands, registered automatically
 │   ├── Http/Controllers/   # Controllers
-│   ├── Models/             # Model subclasses
+│   ├── Models/             # Model subclasses (Post, User, Task)
+│   ├── Policies/           # Authorization policies (TaskPolicy)
 │   ├── migrations/         # Database migrations (bin/console migrate)
 │   ├── graphql/schema.php  # GraphQL schema
 │   ├── resources/views/    # Twig templates (pages/ = static pages, layouts/ = shared layouts)
@@ -83,12 +86,15 @@ src/
 │   ├── Http/               # Router, Route, Request, Response, middleware
 │   ├── Database/           # Connection, Model, QueryBuilder, Relations/, Migrations/
 │   ├── GraphQL/            # GraphQL server + endpoint controller
+│   ├── Auth/               # AuthManager, Gate, tokens, Hasher, LoginThrottle, auth middleware
+│   ├── Session/            # Server-side sessions, StartSession + VerifyCsrfToken middleware
 │   ├── Security/           # Brute-force state store
 │   ├── View/               # Twig wrapper
 │   └── Console/            # Built-in CLI commands + Scaffold/ (code generators)
 ├── bin/console             # CLI entry point
 ├── bin/dev-router.php      # Router for PHP's built-in server
 ├── public/index.php        # HTTP front controller (web root)
+├── public/assets/          # app.css + demo.js for the dynamic pages (the CSP forbids inline code)
 ├── bootstrap-low-level.php # Builds and wires the Kernel (shared by HTTP and CLI)
 ├── bootstrap.php           # Wiring + $kernel->run()
 ├── storage/                # SQLite database lives here by default
@@ -202,6 +208,53 @@ Register middleware globally with `$kernel->pushMiddleware(...)`, or attach it t
 $router->post('/login', [AuthController::class, 'login'])
     ->middleware(BruteForceMiddleware::forScope($store, 'login'));
 ```
+
+### Sessions, authentication and authorization
+
+Routes that need a login live in the "web" group of `App/routes/web.php`, which runs `StartSession` (server-side session in the `sessions` table) and `VerifyCsrfToken` (every POST needs the session's token):
+
+```php
+$router->group('/', function (Router $router) {
+    $router->get('/login', [LoginController::class, 'show']);
+    $router->post('/login', [LoginController::class, 'login']);
+
+    $router->group('/', function (Router $router) {
+        $router->get('/tasks', [TaskController::class, 'index']);
+    }, Authenticate::class);                       // guests → /login (401 for JSON clients)
+}, [StartSession::class, VerifyCsrfToken::class]);
+```
+
+In controllers, inject `AuthManager` (`attempt()`, `login()`, `logout()`, `user()`, `id()`) and `Gate`; read and write the session with `$request->session()` (`get/put/forget/flash/getFlash`). A `ValidationException` thrown on a form POST redirects back with the errors and the old input flashed. In Twig:
+
+```twig
+<form method="post" action="/tasks">
+    {{ csrf_field() }}
+    <input name="title" value="{{ old('title') }}">
+    {% if errors('title') %}<p>{{ errors('title')|first }}</p>{% endif %}
+</form>
+{% if auth_check() %}Hello {{ auth_user().name }}{% endif %}
+{% if can('update', task) %}<a href="/tasks/{{ task.id }}/edit">Edit</a>{% endif %}
+```
+
+Authorization uses abilities and policies, registered in `bootstrap-low-level.php`:
+
+```php
+$gate->define('admin', fn (User $user) => $user->is_admin);
+$gate->policy(Task::class, TaskPolicy::class);   // TaskPolicy::update(User $user, Task $task): bool
+
+$gate->authorize('update', $task);               // 403 (401 for guests) unless allowed
+->middleware(Authorize::class . ':admin');      // route-level check
+```
+
+The JSON API is stateless: it never reads the session cookie, so it has no CSRF surface. API clients use bearer tokens instead. Users create them at `/account/tokens`, or with `POST /api/auth/token` or `bin/console token:create`. A token is shown once, and only its SHA-256 hash is stored. Each token carries abilities:
+
+```php
+$router->group('/', function (Router $router) {
+    $router->get('/tasks', [TaskController::class, 'index'])->middleware(TokenAbility::class . ':tasks:read');
+}, AuthenticateWithToken::class);              // 401 + WWW-Authenticate without a valid token
+```
+
+Middleware takes arguments as `Class:arg1,arg2`. What's built in: session cookies are HttpOnly, SameSite=Lax and `__Host-`/Secure on HTTPS. The session id is rotated on login and logout, and an unknown id is never adopted. Session rows are keyed by a hash of the id. CSRF tokens are compared in constant time, and cross-site `Origin`/`Sec-Fetch-Site` requests get a 403. Passwords are hashed with bcrypt (Argon2id optional) and rehashed when the cost changes; passwords longer than 72 bytes are rejected instead of truncated. Login takes the same time whether or not the email exists, failed logins are throttled per account+IP and per IP, and redirect targets are restricted to local paths.
 
 ### Models
 
@@ -327,9 +380,13 @@ php bin/console migrate:rollback [--step=2]
 php bin/console make:controller PostController [--api]
 php bin/console make:middleware RequireApiKey
 php bin/console make:console SendReport    # creates App/Commands/SendReport.php
+
+php bin/console user:create alice@example.com --name=Alice [--admin]   # prompts for the password
+php bin/console token:create alice@example.com --name=ci -a tasks:read --days=30
+php bin/console demo:seed                   # demo user + tasks + posts (APP_DEBUG=true only)
 ```
 
-`make:crud` writes the model (with `$fillable`, casts and timestamps), a create-table migration, a REST controller with validation rules (in `Http/Controllers/Api/`), an HTML controller with `index`/`show` Twig views, and adds the routes to `App/routes/web.php` and `api.php`. Use `--no-routes` to print the routes instead of editing those files. Field types: `string`, `text`, `integer`, `bigint`, `boolean`, `float`, `decimal`, `date`, `datetime`, `json`, and a `?` suffix makes a field nullable. Existing files are skipped unless you pass `--force`, and migrations are never overwritten. The HTML pages are read-only on purpose: writes go through the JSON API until sessions and CSRF protection exist (phase 8).
+`make:crud` writes the model (with `$fillable`, casts and timestamps), a create-table migration, a REST controller with validation rules (in `Http/Controllers/Api/`), an HTML controller with `index`/`show` Twig views, and adds the routes to `App/routes/web.php` and `api.php`. Use `--no-routes` to print the routes instead of editing those files. Field types: `string`, `text`, `integer`, `bigint`, `boolean`, `float`, `decimal`, `date`, `datetime`, `json`, and a `?` suffix makes a field nullable. Existing files are skipped unless you pass `--force`, and migrations are never overwritten. The generated HTML pages are read-only, and writes go through the JSON API. To add forms, follow the example task app: put the routes in the "web" group and add `{{ csrf_field() }}` to each form.
 
 ## Configuration
 
@@ -355,6 +412,15 @@ Settings come from environment variables, which can be loaded from `src/.env` (s
 | `BRUTALFORCE_THRESHOLD` | `0.5` | Average seconds between requests that counts as "too fast". |
 | `BRUTALFORCE_VIOLATIONS` | `30` | Fast requests in a row before a lockout. |
 | `BRUTALFORCE_LOCK_STEPS` | `60,300,900` | Progressive lockout durations in seconds. |
+| `SESSION_LIFETIME` | `120` | Minutes of inactivity before a session expires. |
+| `SESSION_SECURE_COOKIE` | `auto` | `auto` sets Secure on HTTPS requests; `true`/`false` forces it. |
+| `SESSION_SAME_SITE` | `lax` | `lax` or `strict` (`none` is refused). |
+| `SESSION_COOKIE` | `albert_session` | Cookie name (gets a `__Host-` prefix on HTTPS). |
+| `BCRYPT_ROUNDS` | `12` | bcrypt cost (minimum 10). |
+| `PASSWORD_HASH_ALGO` | `bcrypt` | `argon2id` if PHP was built with it. |
+| `LOGIN_MAX_ATTEMPTS` | `5` | Failed logins per email+IP within `LOGIN_DECAY_SECONDS`. |
+| `LOGIN_MAX_ATTEMPTS_PER_IP` | `50` | Failed logins per IP, for any email. |
+| `LOGIN_DECAY_SECONDS` | `900` | Window for the login counters. |
 
 ## Development
 
