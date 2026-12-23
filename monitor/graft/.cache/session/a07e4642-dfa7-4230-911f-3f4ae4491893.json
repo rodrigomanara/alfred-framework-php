@@ -1,0 +1,12 @@
+{
+  "lastQuery": "postgress will be resposible to save data from the metris from php, mysql and server",
+  "perAgentQuery": {},
+  "graftReads": 0,
+  "sourceReads": 0,
+  "savedTokens": 0,
+  "injectedPointers": [],
+  "nudges": 2,
+  "inputCostMicros": 590651,
+  "inputTokensBilled": 665240,
+  "lastBillingUuid": "73548f47-0eca-4007-b9e1-4a3def231d4c"
+}

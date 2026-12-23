@@ -1,0 +1,11 @@
+# Ruststudio solution. Projects are Cargo packages; the workspace Cargo.toml beside this file is generated from this list.
+[[project]]
+kind = "application"
+name = "rust-server-monitor"
+path = "."
+
+[solution]
+configuration = "debug"
+name = "rust-server-monitor"
+startup = "rust-server-monitor"
+version = 1

@@ -1,0 +1,56 @@
+{% extends 'layouts/app.twig' %}
+{% block title %}Tasks{% endblock %}
+{% block content %}
+<h1>Your tasks</h1>
+
+<section class="card">
+    <form method="post" action="/tasks" class="grid" novalidate>
+        {{ csrf_field() }}
+        <div>
+            {% include 'auth/_field.twig' with {name: 'title', label: 'New task', value: old('title')} %}
+        </div>
+        <div>
+            {% include 'auth/_field.twig' with {name: 'due_on', label: 'Due (optional)', type: 'date', value: old('due_on'), required: false} %}
+        </div>
+        <div class="wide">
+            <label for="notes">Notes (optional)</label>
+            <textarea id="notes" name="notes" rows="2">{{ old('notes') }}</textarea>
+            {% if errors('notes') %}<p class="error">{{ errors('notes')|first }}</p>{% endif %}
+        </div>
+        <div><button type="submit">Add task</button></div>
+    </form>
+</section>
+
+<nav class="filters" aria-label="Filter tasks">
+    {% for name in ['all', 'open', 'done'] %}
+        <a href="/tasks?show={{ name }}"{% if filter == name %} aria-current="page"{% endif %}>{{ name|capitalize }} ({{ counts[name] }})</a>
+    {% endfor %}
+</nav>
+
+{% if tasks is empty %}
+    <p class="muted">Nothing here yet.</p>
+{% else %}
+    <ul class="tasks">
+        {% for task in tasks %}
+            <li class="{{ task.done ? 'done' : '' }}">
+                <form method="post" action="/tasks/{{ task.id }}/toggle" class="inline">
+                    {{ csrf_field() }}
+                    <button type="submit" class="check" aria-label="Mark {{ task.done ? 'open' : 'done' }}">{{ task.done ? '✔' : '○' }}</button>
+                </form>
+                <div class="body">
+                    <strong>{{ task.title }}</strong>
+                    {% if task.due_on %}<span class="badge">due {{ task.due_on }}</span>{% endif %}
+                    {% if task.notes %}<p class="muted">{{ task.notes }}</p>{% endif %}
+                </div>
+                {% if can('update', task) %}<a href="/tasks/{{ task.id }}/edit">Edit</a>{% endif %}
+                {% if can('delete', task) %}
+                    <form method="post" action="/tasks/{{ task.id }}/delete" class="inline">
+                        {{ csrf_field() }}
+                        <button type="submit" class="link danger">Delete</button>
+                    </form>
+                {% endif %}
+            </li>
+        {% endfor %}
+    </ul>
+{% endif %}
+{% endblock %}

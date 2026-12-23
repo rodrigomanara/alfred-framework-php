@@ -1,0 +1,66 @@
+{% extends 'layouts/app.twig' %}
+{% block title %}API tokens{% endblock %}
+{% block content %}
+<h1>API tokens</h1>
+<p class="muted">Tokens authenticate scripts and apps against <code>/api/tasks</code> with
+    <code>Authorization: Bearer &lt;token&gt;</code>. Only a SHA-256 hash is stored, so a token is shown once.</p>
+
+{% if new_token %}
+    <section class="card highlight" role="status">
+        <h2>Your new token</h2>
+        <p>Copy it now — it won't be shown again.</p>
+        <pre class="token">{{ new_token }}</pre>
+        <pre>curl -H "Authorization: Bearer {{ new_token }}" {{ app_url|default('') }}/api/tasks</pre>
+    </section>
+{% endif %}
+
+<section class="card">
+    <h2>Create a token</h2>
+    <form method="post" action="/account/tokens" novalidate>
+        {{ csrf_field() }}
+        {% include 'auth/_field.twig' with {name: 'name', label: 'Name (e.g. "laptop script")', value: old('name')} %}
+        <fieldset>
+            <legend>Abilities</legend>
+            {% for ability in abilities %}
+                <label class="check-label"><input type="checkbox" name="abilities[]" value="{{ ability }}" checked> <code>{{ ability }}</code></label>
+            {% endfor %}
+            {% if errors('abilities') %}<p class="error">{{ errors('abilities')|first }}</p>{% endif %}
+        </fieldset>
+        <label for="expires_in_days">Expires</label>
+        <select id="expires_in_days" name="expires_in_days">
+            <option value="30">in 30 days</option>
+            <option value="7">in 7 days</option>
+            <option value="90">in 90 days</option>
+            <option value="">never</option>
+        </select>
+        <button type="submit">Create token</button>
+    </form>
+</section>
+
+<section class="card">
+    <h2>Existing tokens</h2>
+    {% if tokens is empty %}
+        <p class="muted">None yet.</p>
+    {% else %}
+        <table>
+            <thead><tr><th>Name</th><th>Abilities</th><th>Last used</th><th>Expires</th><th></th></tr></thead>
+            <tbody>
+            {% for token in tokens %}
+                <tr>
+                    <td>{{ token.name }}</td>
+                    <td>{% for a in token.abilities %}<code>{{ a }}</code> {% endfor %}</td>
+                    <td>{{ token.last_used_at ? token.last_used_at|date('Y-m-d H:i') ~ ' UTC' : 'never' }}</td>
+                    <td>{{ token.expires_at ? token.expires_at|date('Y-m-d') : 'never' }}</td>
+                    <td>
+                        <form method="post" action="/account/tokens/{{ token.id }}/revoke" class="inline">
+                            {{ csrf_field() }}
+                            <button type="submit" class="link danger">Revoke</button>
+                        </form>
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    {% endif %}
+</section>
+{% endblock %}

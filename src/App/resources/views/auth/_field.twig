@@ -1,0 +1,9 @@
+{#- One labelled input with its validation errors. Expects: name, label, type, value, autocomplete. -#}
+<label for="{{ name }}">{{ label }}</label>
+<input id="{{ name }}" name="{{ name }}" type="{{ type|default('text') }}"
+       value="{{ value|default('') }}" autocomplete="{{ autocomplete|default('off') }}"
+       {% if errors(name) %}aria-invalid="true" aria-describedby="{{ name }}-error"{% endif %}
+       {% if required|default(true) %}required{% endif %}>
+{% if errors(name) %}
+    <p class="error" id="{{ name }}-error">{{ errors(name)|first }}</p>
+{% endif %}

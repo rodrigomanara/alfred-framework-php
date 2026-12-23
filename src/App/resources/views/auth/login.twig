@@ -1,0 +1,14 @@
+{% extends 'layouts/app.twig' %}
+{% block title %}Log in{% endblock %}
+{% block content %}
+<section class="card narrow">
+    <h1>Log in</h1>
+    <form method="post" action="/login" novalidate>
+        {{ csrf_field() }}
+        {% include 'auth/_field.twig' with {name: 'email', label: 'Email', type: 'email', value: old('email'), autocomplete: 'username'} %}
+        {% include 'auth/_field.twig' with {name: 'password', label: 'Password', type: 'password', autocomplete: 'current-password'} %}
+        <button type="submit">Log in</button>
+    </form>
+    <p class="muted">No account? <a href="/register">Register</a>. Demo data: <code>bin/console demo:seed</code> creates <code>demo@example.com</code> / <code>password123</code>.</p>
+</section>
+{% endblock %}

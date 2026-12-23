@@ -1,0 +1,16 @@
+{% extends 'layouts/app.twig' %}
+{% block title %}Register{% endblock %}
+{% block content %}
+<section class="card narrow">
+    <h1>Create an account</h1>
+    <form method="post" action="/register" novalidate>
+        {{ csrf_field() }}
+        {% include 'auth/_field.twig' with {name: 'name', label: 'Name', value: old('name'), autocomplete: 'name'} %}
+        {% include 'auth/_field.twig' with {name: 'email', label: 'Email', type: 'email', value: old('email'), autocomplete: 'email'} %}
+        {% include 'auth/_field.twig' with {name: 'password', label: 'Password (8+ characters)', type: 'password', autocomplete: 'new-password'} %}
+        {% include 'auth/_field.twig' with {name: 'password_confirmation', label: 'Confirm password', type: 'password', autocomplete: 'new-password'} %}
+        <button type="submit">Register</button>
+    </form>
+    <p class="muted">Already registered? <a href="/login">Log in</a>.</p>
+</section>
+{% endblock %}

@@ -1,0 +1,86 @@
+{% extends 'layouts/app.twig' %}
+{% block title %}Interactive demo{% endblock %}
+{% block content %}
+<h1>Interactive demo</h1>
+<p class="lead">Every panel below calls a real endpoint of this app from your browser. Open the network tab to watch the requests.</p>
+
+<div class="demo-grid">
+    <section class="card" id="demo-routing">
+        <h2>1 · Routing &amp; escaping</h2>
+        <p><code>GET /hello/{name}</code> binds <code>{name}</code> onto the request; the controller HTML-escapes it.</p>
+        <form data-demo="hello" class="row">
+            <input name="name" value="&lt;b&gt;World&lt;/b&gt;" aria-label="Name">
+            <button type="submit">Call</button>
+        </form>
+        <pre class="output" data-output="hello">…</pre>
+    </section>
+
+    <section class="card" id="demo-rest">
+        <h2>2 · REST API</h2>
+        <p><code>/api/posts</code> is a <code>Router::resource()</code> backed by the <code>Post</code> model, paginated.</p>
+        <form data-demo="post-create" class="row">
+            <input name="title" placeholder="Post title (leave empty to see a 422)" aria-label="Title">
+            <button type="submit">POST</button>
+            <button type="button" data-demo="post-list">GET list</button>
+        </form>
+        <pre class="output" data-output="rest">…</pre>
+    </section>
+
+    <section class="card" id="demo-graphql">
+        <h2>3 · GraphQL</h2>
+        <p><code>POST /api/graphql</code> with depth/complexity limits and masked internal errors.</p>
+        <form data-demo="graphql">
+            <textarea name="query" rows="4" aria-label="GraphQL query">{ posts(perPage: 3) { id title published } }</textarea>
+            <button type="submit">Run query</button>
+        </form>
+        <pre class="output" data-output="graphql">…</pre>
+    </section>
+
+    <section class="card" id="demo-tokens">
+        <h2>4 · Token auth &amp; abilities</h2>
+        <p>Exchange credentials for a bearer token (<code>POST /api/auth/token</code>), then call <code>/api/tasks</code>. Wrong passwords are counted by the login throttle.</p>
+        <form data-demo="token" class="stack">
+            <input name="email" type="email" placeholder="demo@example.com" aria-label="Email" autocomplete="off">
+            <input name="password" type="password" placeholder="password123" aria-label="Password" autocomplete="off">
+            <label class="check-label"><input type="checkbox" name="read_only"> read-only token (<code>tasks:read</code> only)</label>
+            <button type="submit">Get token</button>
+        </form>
+        <div class="row">
+            <button type="button" data-demo="tasks-list">GET /api/tasks</button>
+            <button type="button" data-demo="tasks-create">POST /api/tasks</button>
+            <button type="button" data-demo="tasks-anon">…without a token</button>
+        </div>
+        <pre class="output" data-output="tokens">…</pre>
+    </section>
+
+    <section class="card" id="demo-web">
+        <h2>5 · Sessions, CSRF &amp; policies</h2>
+        <ul>
+            <li><a href="/register">Register</a> or <a href="/login">log in</a>: session cookie is HttpOnly, SameSite=Lax, and rotated on login.</li>
+            <li><a href="/tasks">Tasks</a>: HTML forms protected by <code>{{ '{{ csrf_field() }}' }}</code>, ownership enforced by <code>TaskPolicy</code>.</li>
+            <li><a href="/account/tokens">API tokens</a>: create scoped, expiring tokens; only their hash is stored.</li>
+        </ul>
+        <button type="button" data-demo="csrf">Send a POST /logout without a CSRF token</button>
+        <pre class="output" data-output="csrf">…</pre>
+    </section>
+</div>
+
+<section class="card">
+    <h2>Route table</h2>
+    <p class="muted">Same data as <code>bin/console route:list</code>.</p>
+    <table class="routes">
+        <thead><tr><th>Method</th><th>URI</th><th>Action</th><th>Middleware</th></tr></thead>
+        <tbody>
+        {% for route in routes %}
+            <tr>
+                <td><code>{{ route.method }}</code></td>
+                <td><code>{{ route.uri }}</code></td>
+                <td>{{ route.action }}</td>
+                <td>{{ route.middleware|join(', ') }}</td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</section>
+{% endblock %}
+{% block scripts %}<script src="/assets/demo.js" defer></script>{% endblock %}

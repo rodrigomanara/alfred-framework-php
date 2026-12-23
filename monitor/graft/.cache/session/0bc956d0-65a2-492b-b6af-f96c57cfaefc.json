@@ -1,0 +1,13 @@
+{
+  "lastQuery": "run cargo run -- api",
+  "perAgentQuery": {},
+  "graftReads": 0,
+  "sourceReads": 0,
+  "savedTokens": 0,
+  "injectedPointers": [],
+  "nudges": 1,
+  "inputCostMicros": 245695,
+  "inputTokensBilled": 218777,
+  "lastBillingUuid": "f284fd4d-3652-4e5d-b73b-9d042f1ec881",
+  "summarized": true
+}

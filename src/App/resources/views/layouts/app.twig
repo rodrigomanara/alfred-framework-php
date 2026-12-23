@@ -1,0 +1,40 @@
+{#- Layout for dynamic (session) pages. Static pages under pages/ use layouts/base.twig. -#}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Albert{% endblock %} · Albert Framework</title>
+    <link rel="stylesheet" href="/assets/app.css">
+</head>
+<body>
+<header class="topbar">
+    <a class="brand" href="/">Albert</a>
+    <nav>
+        <a href="/demo">Demo</a>
+        {% if auth_check() %}
+            <a href="/tasks">Tasks</a>
+            <a href="/account/tokens">API tokens</a>
+            <span class="who">{{ auth_user().name }}</span>
+            <form method="post" action="/logout" class="inline">
+                {{ csrf_field() }}
+                <button type="submit" class="link">Log out</button>
+            </form>
+        {% else %}
+            <a href="/login">Log in</a>
+            <a href="/register">Register</a>
+        {% endif %}
+    </nav>
+</header>
+
+<main class="container">
+    {% if flash('status') %}
+        <p class="notice" role="status">{{ flash('status') }}</p>
+    {% endif %}
+    {% block content %}{% endblock %}
+</main>
+
+<footer class="footer">Albert Framework · phase 8–9 example app</footer>
+{% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,17 @@
+{% extends 'layouts/app.twig' %}
+{% block title %}Edit task{% endblock %}
+{% block content %}
+<section class="card narrow">
+    <h1>Edit task</h1>
+    <form method="post" action="/tasks/{{ task.id }}" novalidate>
+        {{ csrf_field() }}
+        {% include 'auth/_field.twig' with {name: 'title', label: 'Title', value: old('title', task.title)} %}
+        {% include 'auth/_field.twig' with {name: 'due_on', label: 'Due', type: 'date', value: old('due_on', task.due_on), required: false} %}
+        <label for="notes">Notes</label>
+        <textarea id="notes" name="notes" rows="4">{{ old('notes', task.notes) }}</textarea>
+        <label class="check-label"><input type="checkbox" name="done" value="1"{% if task.done %} checked{% endif %}> Done</label>
+        <button type="submit">Save</button>
+        <a href="/tasks">Cancel</a>
+    </form>
+</section>
+{% endblock %}

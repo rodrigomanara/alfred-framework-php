@@ -1,0 +1,14 @@
+{
+  "nodeCount": 56,
+  "edgeCount": 23,
+  "languages": [
+    "rust"
+  ],
+  "totalCount": 56,
+  "readyCount": 0,
+  "staleCount": 0,
+  "dirty": false,
+  "syncing": false,
+  "syncedAt": "2026-12-05T15:52:00.376Z",
+  "lastFile": "storage.rs"
+}
